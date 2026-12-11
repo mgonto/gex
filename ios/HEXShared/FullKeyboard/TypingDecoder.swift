@@ -26,6 +26,7 @@ nonisolated final class TypingDecoderModel: @unchecked Sendable {
     private let pairWordsAt: Int
     private let pairCostsAt: Int
     private let blobAt: Int
+    let prefixIndex: PrefixIndex
 
     init?(url: URL) {
         let fd = open(url.path, O_RDONLY)
@@ -79,6 +80,9 @@ nonisolated final class TypingDecoderModel: @unchecked Sendable {
         self.pairWordsAt = pairWordsAt
         self.pairCostsAt = pairCostsAt
         self.blobAt = blobAt
+        self.prefixIndex = PrefixIndex.build(
+            base: base, offsetsAt: offsetsAt, blobAt: blobAt, blobSize: blob, wordCount: words, letters: letters
+        )
     }
 
     deinit {
@@ -329,23 +333,8 @@ nonisolated protocol TypingDecoderWords {
     func length(_ i: Int) -> Int
     /// The word's letter code at `depth`, or -1 past its end.
     func byte(_ i: Int, _ depth: Int) -> Int
-}
-
-extension TypingDecoderWords {
     /// The words in `lo..<hi` (which share their first `depth` codes) whose next code is `byte`.
-    func narrow(_ lo: Int, _ hi: Int, depth: Int, byte target: Int) -> (Int, Int) {
-        var a = lo, b = hi
-        while a < b {
-            let mid = (a + b) / 2
-            if byte(mid, depth) < target { a = mid + 1 } else { b = mid }
-        }
-        var c = a, d = hi
-        while c < d {
-            let mid = (c + d) / 2
-            if byte(mid, depth) <= target { c = mid + 1 } else { d = mid }
-        }
-        return (a, c)
-    }
+    func narrow(_ lo: Int, _ hi: Int, depth: Int, byte target: Int) -> (Int, Int)
 }
 
 extension TypingDecoderModel: TypingDecoderWords {}
