@@ -128,6 +128,8 @@ final class SwipeTyping {
     /// After the engine took a touch: a letter key's may become a swipe. `time` is the
     /// touch's timestamp (now when nil).
     func began(id: Int, at point: CGPoint, time: TimeInterval? = nil) {
+        // A new touch never continues an older one's stroke, whatever became of that one.
+        pending[id] = nil
         guard engine.allowsSwipes, let touch = engine.touches[id], !touch.committed,
               touch.key.character?.first?.isLetter == true else { return }
         var stroke = Stroke(wasMidWord: engine.isMidTappedWord)
@@ -235,6 +237,15 @@ final class SwipeTyping {
             engine.commitRescuedSwipeTap(id: id, at: last)
             return
         }
+        // A press on delete that came down on the letter beside it and slid over: delete acts,
+        // as its tap would, and the stroke's letters are no word.
+        if deleteRescue(stroke, layout: layout) {
+            let elapsed = clock() - started
+            lastDecodeTime = elapsed
+            engine.endSwipe(typing: [], points: stroke.points.count, decodeTime: elapsed)
+            engine.commitRescuedDelete()
+            return
+        }
         let leftContext = engine.swipeLeftContext
         let snapshot = engine.swipeNeuralSnapshot(leftContext: leftContext)
         let limit = snapshot != nil ? SwipeNeuralBlend.candidateLimit : 8
@@ -279,6 +290,29 @@ final class SwipeTyping {
                         leftContext: leftContext,
                         neuralDiagnostic: adjustedDiagnostic)
     }
+
+    /// Whether a swipe was a press on delete: it went down within a key or so of the delete
+    /// key, crossed no more than two letters on a short path, and lifted on delete's keycap.
+    /// No word ends there, and a thumb aimed at delete that lands on the letter beside it
+    /// slides just so.
+    private func deleteRescue(_ stroke: Stroke, layout: KeyboardLayout) -> Bool {
+        guard let first = stroke.points.first, let last = stroke.points.last,
+              let delete = layout.hitTest(last), delete.kind == .delete, delete.frame.contains(last),
+              FullKeyboardEngine.distance(from: first, to: delete.hitFrame) <= threshold * Self.deleteRescueReach,
+              distinctLetterKeys(stroke, layout: layout).count <= 2 else { return false }
+        var length: CGFloat = 0
+        var previous = first
+        for point in stroke.points.dropFirst() {
+            length += hypot(point.x - previous.x, point.y - previous.y)
+            previous = point
+        }
+        return length <= threshold * Self.deleteRescueLength
+    }
+
+    /// How far from the delete key (in key pitches) a swipe may start and still be a press on
+    /// it, and how long its path may be.
+    static let deleteRescueReach: CGFloat = 1.25
+    static let deleteRescueLength: CGFloat = 2.6
 
     /// The last point of a row-2 to space-bar downward stroke, or nil for any other swipe.
     private func rowTwoSpaceRescue(_ stroke: Stroke, layout: KeyboardLayout) -> CGPoint? {

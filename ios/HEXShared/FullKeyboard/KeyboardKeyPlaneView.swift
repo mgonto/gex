@@ -652,6 +652,13 @@ final class KeyboardKeyPlaneView: UIView {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
+            // UIKit reuses its touch objects. One going down that these keys still hold as an
+            // earlier finger lost that finger's end: cancel it, so the new press is its own
+            // touch and never the older one's next move (a tap read as a slide from the key
+            // typed before).
+            if let stale = touchIDs.removeValue(forKey: ObjectIdentifier(touch)) {
+                cancelled(id: stale, sample: TypingLogTouchSample(touch, in: self))
+            }
             guard let id = id(for: touch, creating: true) else { continue }
             began(id: id, sample: TypingLogTouchSample(touch, in: self))
         }
@@ -745,6 +752,22 @@ final class KeyboardKeyPlaneView: UIView {
             engine.onChange?()
             armTrackpadHold(for: id)
             typingLog?.touch(.moved, id: id, sample: sample, key: space.key, under: engine.layout.hitTest(sample.point))
+            return
+        }
+        // A thumb aimed at delete that came down on the letter beside it and slid onto
+        // delete's keycap pressed delete: checked before swipe promotion too, so the press
+        // never shows a trail or types its letter.
+        if swipe?.owns(id) != true,
+           let touch = engine.touches[id],
+           let delete = engine.slideOntoDelete(touch, at: sample.point) {
+            swipe?.forget(id)
+            cancelAccentTimer(for: id)
+            onKeyDown?(.delete)
+            engine.retargetToDelete(id: id, delete)
+            startDeleteRepeat()
+            deleteSwipe?.finish()
+            deleteSwipe = DeleteWordSwipe(engine: engine, touchID: id, startX: sample.point.x)
+            typingLog?.touch(.moved, id: id, sample: sample, key: delete.key, under: engine.layout.hitTest(sample.point))
             return
         }
         // A letter touch that went past the swipe threshold moves the trail, not the keys.

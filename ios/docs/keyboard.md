@@ -1454,7 +1454,18 @@ it is on) let the likelier next letter claim up to 5 pt of a
 neighbouring letter's target, 1.25 pt for each e-fold it is likelier
 (`FullKeyboardEngine.letterOdds`): after "th" a tap just inside d types e, as
 Apple's does (there e reaches about 10 pt into d). A finger that rolls within
-that reach keeps the letter. Other layouts keep fixed targets. The keyboard's
+that reach keeps the letter. Other layouts keep fixed targets. A thumb aimed at delete
+that comes down on the letter beside or above it (m, l: within 0.85 key pitches of
+delete's target) and settles onto delete's keycap pressed delete
+(`FullKeyboardEngine.slideOntoDelete`, as row 2's slides onto the space bar): it deletes
+once and repeats while held. Before, the touch stayed the letter's, so lifting typed
+"m", and with Swipe typing on a slide of a key's pitch drew a swipe from m to delete
+that typed nothing, which read as delete not answering. A swipe that started that
+close, crossed no more than two letters and lifted on delete's keycap is the same
+press (`SwipeTyping.deleteRescue`). A word's path never ends on delete's keycap, so
+swipes from and to m and l read as before. The keys also cancel a touch UIKit hands
+back as a new one without having ended it, so a press is never the older touch's next
+move. The keyboard's
 window no longer holds back touches near the screen's side edges for system
 gestures: Record typing logs showed them reaching the keys about 80 ms later
 than others on an iPhone (whether this removes it is unverified on hardware;

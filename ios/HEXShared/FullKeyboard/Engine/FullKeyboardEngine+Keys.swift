@@ -234,6 +234,48 @@ extension FullKeyboardEngine {
         return retargeted
     }
 
+    /// How near the delete key (in key pitches) a letter touch came down for a slide onto
+    /// delete's keycap to be a press on delete (`slideOntoDelete`).
+    static let deleteSlideReach: CGFloat = 0.85
+
+    /// A thumb aimed at delete that came down on the letter beside or above it and slides onto
+    /// delete's keycap: the touch retargeted to delete, or nil for any other move. Like
+    /// `rowTwoSlideToSpace` for the space bar. Only a touch that came down within
+    /// `deleteSlideReach` of the delete key, and only once the finger is on the keycap itself
+    /// (past the gap, which a word's path from m up to l or p never reaches), so a letter touch
+    /// that drifts a few points over the border keeps its letter as before. Without this the
+    /// touch stayed the letter's, and with Swipe typing on a slide of more than a key's pitch
+    /// became a swipe that typed nothing where a delete was meant.
+    func slideOntoDelete(_ touch: ActiveTouch, at point: CGPoint) -> ActiveTouch? {
+        guard layerState.layer == .letters, touch.key.character?.first?.isLetter == true, !touch.committed,
+              touch.flick == nil, activeAccentMenu == nil,
+              let delete = layout.hitTest(point), delete.kind == .delete, delete.frame.contains(point),
+              Self.distance(from: touch.downPoint, to: delete.hitFrame) <= Self.deleteSlideReach * layout.swipePitch
+        else { return nil }
+        var retargeted = touch
+        retargeted.claimed = false
+        retargeted.key = delete
+        retargeted.startPoint = point
+        return retargeted
+    }
+
+    /// A letter touch became a press on delete (`slideOntoDelete`): delete acts once now, as
+    /// when a finger goes down on it; the key plane starts its repeat.
+    func retargetToDelete(id: Int, _ touch: ActiveTouch) {
+        touches[id] = touch
+        noteTypedDuringHeldLayerSwitch()
+        deleteBackward()
+        onChange?()
+    }
+
+    /// A swipe that was a press on delete after all (`SwipeTyping.deleteRescue`): delete acts
+    /// once, as its tap would.
+    func commitRescuedDelete() {
+        noteTypedDuringHeldLayerSwitch()
+        deleteBackward()
+        onChange?()
+    }
+
     /// The character key under `point` that a 123 or shift press types on letting go, or nil
     /// over any other key or off the keys.
     func slideTarget(for touch: ActiveTouch, at point: CGPoint) -> KeyboardKey? {
