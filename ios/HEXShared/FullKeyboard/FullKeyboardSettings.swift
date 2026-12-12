@@ -111,6 +111,7 @@ struct FullKeyboardSettings {
         static let keyboardTheme = "settings.keyboardTheme"
         static let swipeTyping = "experiments.swipeTyping"
         static let swipeMoreLanguages = "experiments.swipeMoreLanguages"
+        static let swipeAllLanguages = "experiments.swipeAllLanguages"
         static let swipeDeleteLetterByLetter = "experiments.swipeDeleteLetterByLetter"
         static let twoThumbSelection = "experiments.twoThumbSelection"
         static let trackpadHaptics = "experiments.trackpadHaptics"
@@ -381,6 +382,17 @@ struct FullKeyboardSettings {
     var swipeMoreLanguages: Bool {
         get { defaults?.object(forKey: Key.swipeMoreLanguages) as? Bool ?? true }
         nonmutating set { defaults?.set(newValue, forKey: Key.swipeMoreLanguages) }
+    }
+
+    /// Settings › Labs › Swipe in all languages (off by default): with two or more of the
+    /// chosen languages able to swipe (`swipesIn(_:)`: English and Español, say, or those and
+    /// Français), a swipe reads all their word lists at once and the words around it decide
+    /// between them (`SwipeLanguageMix`). Those languages are then one keyboard: the space bar
+    /// says "Multi" and no longer switches between them (`FullKeyboardView.swipeLanguages`).
+    /// Stored as `experiments.swipeAllLanguages`.
+    var swipeAllLanguages: Bool {
+        get { defaults?.bool(forKey: Key.swipeAllLanguages) ?? false }
+        nonmutating set { defaults?.set(newValue, forKey: Key.swipeAllLanguages) }
     }
 
     /// Settings › Labs › Delete swiped words letter by letter: delete right after a swipe

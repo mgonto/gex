@@ -528,6 +528,12 @@ final class FullKeyboardView: UIView {
 
     /// The languages the space bar switches between and the one typing now.
     private(set) var languages = KeyboardLanguageList(languages: [.english], current: .english)
+    /// Settings › Labs › Swipe in all languages: the chosen languages a swipe reads together,
+    /// in the order of Settings › Keyboard › Languages (`swipeGroup`). They are one stop on the
+    /// space bar, led by the first; empty with the switch off or fewer than two that swipe.
+    private(set) var swipeLanguages: [KeyboardLanguage] = []
+    /// Typing as that one keyboard for several languages: the space bar says "Multi".
+    var readsAllLanguages: Bool { swipeLanguages.first == languages.current }
     /// The input mode's language last reported to the host (`UIInputViewController.primaryLanguage`),
     /// so the host's spelling and autocorrection follow the language typing.
     private(set) var reportedInputModeLanguage: String?
@@ -548,7 +554,7 @@ final class FullKeyboardView: UIView {
 
     func syncLanguage() {
         let settings = languageSettings
-        let list = if let languageOverride {
+        var list = if let languageOverride {
             KeyboardLanguageList(languages: [languageOverride], current: languageOverride)
         } else {
             KeyboardLanguageList.resolve(
@@ -561,6 +567,26 @@ final class FullKeyboardView: UIView {
                 )
             )
         }
+        // One keyboard for the languages a swipe reads together: they are one stop on the
+        // space bar, beside any language outside them (one that has no swipe, or other letters).
+        // The first leads, whichever was switched to before, and is kept as the language
+        // switched to, so dictation that follows the keyboard
+        // (`LanguageSettings.keyboardDictationLanguage`) follows it too. Bilingual autocorrect's
+        // second language is then one of them, where one has a dictionary.
+        let group = swipeGroup(list)
+        var partners = list
+        if let leader = group.first {
+            let current = group.contains(list.current) ? leader : list.current
+            if current != list.current {
+                switchedLanguage = current
+                settings.currentKeyboardLanguage = current
+            }
+            let outside = list.languages.filter { !group.contains($0) }
+            if current == leader { partners = KeyboardLanguageList(languages: group + outside, current: current) }
+            list = KeyboardLanguageList(
+                languages: list.languages.filter { $0 == leader || !group.contains($0) }, current: current
+            )
+        }
         // The keys' language's layout: with English and Spanish, or German, on one keyboard, the first one's.
         let letters = letterLayoutOverride.map(list.layout.offered) ?? settings.letterLayout(for: list.layout)
         // The host spells and autocorrects in the input mode's language, which supersedes the
@@ -570,13 +596,15 @@ final class FullKeyboardView: UIView {
             reportedInputModeLanguage = identifier
             hostController?.primaryLanguage = identifier
         }
-        guard list != languages || engine.language != list.current || engine.letterLayout != letters else { return }
+        guard list != languages || group != swipeLanguages || engine.language != list.current
+            || engine.letterLayout != letters else { return }
         languages = list
+        swipeLanguages = group
         engine.switchesLanguage = list.switches
         engine.layoutLanguage = list.layout == list.current ? nil : list.layout
         engine.letterLayout = letters
         engine.language = list.current
-        engine.partnerLanguage = list.partner(available: Self.spellCheckLanguages)
+        engine.partnerLanguage = partners.partner(available: Self.spellCheckLanguages)
         syncSpatialAutocorrect()
         refreshSpaceLabel()
         syncSwipeTyping()
@@ -600,17 +628,44 @@ final class FullKeyboardView: UIView {
         model.onLanguageSelected?(nil)
     }
 
-    /// With two or more languages the space bar names the keyboard's; otherwise, with Full
-    /// Access, the dictation language's.
+    /// With two or more languages the space bar names the keyboard's, or says "Multi" while a
+    /// swipe reads several (`readsAllLanguages`); otherwise, with Full Access, the dictation
+    /// language's.
     private func refreshSpaceLabel() {
-        plane.spaceLabel = languages.spaceLabel ?? (model.hasFullAccess ? model.languageSummary : nil)
+        plane.spaceLabel = readsAllLanguages
+            ? String(localized: "Multi")
+            : languages.spaceLabel ?? (model.hasFullAccess ? model.languageSummary : nil)
+    }
+
+    /// The languages of `list` a swipe reads together, in its order: with Settings › Labs ›
+    /// Swipe in all languages and Swipe typing on, every chosen language in Latin letters with
+    /// a swipe word list of its own (`FullKeyboardSettings.swipesIn`, `typingModel(for:)`).
+    /// Empty when fewer than two are: one language is read as ever. A language without a list,
+    /// or in other letters (Русский, 한국어), stays outside: the space bar still switches to it.
+    private func swipeGroup(_ list: KeyboardLanguageList) -> [KeyboardLanguage] {
+        let settings = FullKeyboardSettings()
+        guard languageOverride == nil, settings.swipeAllLanguages, swipeOverride ?? settings.swipeTyping,
+              !UIAccessibility.isVoiceOverRunning else { return [] }
+        var models: [TypingDecoderModel] = []
+        let group = list.languages.filter { language in
+            guard language.isLatin, settings.swipesIn(language), let model = settings.typingModel(for: language),
+                  !models.contains(where: { $0 === model }) else { return false }
+            models.append(model)
+            return true
+        }
+        return group.count > 1 ? group : []
     }
 
     /// Fixtures pin where the Hex key sits; otherwise Settings › Keyboard › Hex key.
     var hexPlacementOverride: HexKeyPlacement? { didSet { syncHexPlacement() } }
 
     /// Fixtures and tests turn Swipe typing on or off; otherwise its switch in Settings › Keyboard.
-    var swipeOverride: Bool? { didSet { syncSwipeTyping() } }
+    var swipeOverride: Bool? {
+        didSet {
+            syncLanguage()
+            syncSwipeTyping()
+        }
+    }
     /// The field or its contents changed outside these keys.
     func textDidChange() {
         applyAppearance()

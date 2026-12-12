@@ -329,6 +329,14 @@ struct ExperimentsSettingsPage: View {
             SettingsDivider()
 
             SettingsToggleRow(
+                title: String(localized: "Swipe in all languages"),
+                detail: String(localized: "A swipe reads every keyboard language that swipes, and the space bar says Multi instead of switching between them"),
+                isOn: keyboardBinding(\.swipeAllLanguages)
+            )
+
+            SettingsDivider()
+
+            SettingsToggleRow(
                 title: String(localized: "German spatial autocorrect"),
                 detail: String(localized: "Needs Spatial autocorrect"),
                 isOn: keyboardBinding(\.germanSpatialAutocorrect)

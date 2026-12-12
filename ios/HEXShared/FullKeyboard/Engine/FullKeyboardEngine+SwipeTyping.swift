@@ -171,11 +171,24 @@ extension FullKeyboardEngine {
         return items.count >= 2 ? [items[1], items[0]] + items.dropFirst(2) : items
     }
 
-    /// `words` that may be offered after the word before (`AutocorrectEngine.mayOffer`), once each.
+    /// `words` that may be offered after the word before (`AutocorrectEngine.mayOffer`), once
+    /// each. A reading in another language (Swipe in all languages) answers to that
+    /// language's list, as on that language's own keyboard.
     func swipeReadings(_ words: [String]) -> [String] {
         let previous = swipePreviousWord
         var seen = Set<String>()
-        return words.filter { autocorrect.mayOffer($0, after: previous) && seen.insert($0.lowercased()).inserted }
+        return words.filter { word in
+            swipeAutocorrect(for: word).mayOffer(word, after: previous) && seen.insert(word.lowercased()).inserted
+        }
+    }
+
+    /// The autocorrect engine whose language `word` was swiped in: another language's for one
+    /// of its readings (Swipe in all languages), else the keyboard's own. `swipeReadingRules`
+    /// holds, for the swipe being read or just typed, each reading (lowercased) another
+    /// language's word list read best (`SwipeLanguageMix`) with that language's engine, so
+    /// each is cased and filtered by its own language's rules.
+    func swipeAutocorrect(for word: String) -> AutocorrectEngine {
+        swipeReadingRules[word.lowercased()] ?? autocorrect
     }
 
     /// Whether a swiped word starts with a capital: shift (one-shot, held, caps lock, or
@@ -208,9 +221,12 @@ extension FullKeyboardEngine {
         if !autoCapitalizes {
             return autocorrect.isOwnSpelling(word) ? word : word.lowercased()
         }
-        if let spelled = autocorrect.modelSpelling(of: word) { return spelled }
+        // A reading in another language is cased by that language's spellings and
+        // dictionary: the keyboard's own would capitalise a word it only knows as a name.
+        let casing = swipeAutocorrect(for: word)
+        if let spelled = casing.modelSpelling(of: word) { return spelled }
         if swipeReadsAsName(word) { return first.uppercased() + word.dropFirst() }
-        return autocorrect.withoutStrayCapital(word, typed: "")
+        return casing.withoutStrayCapital(word, typed: "")
     }
 
     /// The strip's other readings after a swipe, cased as its word is (`readings` best first,
@@ -236,8 +252,9 @@ extension FullKeyboardEngine {
     /// Whether a swipe's reading, as the model spells it (lowercase), is a word the dictionary
     /// knows only with a capital: a name, day or place ("monday"), or an abbreviation.
     func swipeReadsAsName(_ word: String) -> Bool {
-        guard autocorrect.hasDictionary, word == word.lowercased(), word.count >= 2, let first = word.first else { return false }
-        return autocorrect.checker.isWordValid(first.uppercased() + word.dropFirst()) && !autocorrect.checker.isWordValid(word)
+        let casing = swipeAutocorrect(for: word)
+        guard casing.hasDictionary, word == word.lowercased(), word.count >= 2, let first = word.first else { return false }
+        return casing.checker.isWordValid(first.uppercased() + word.dropFirst()) && !casing.checker.isWordValid(word)
     }
 
     /// What goes against a swiped word, as on Apple's keyboard: closing punctuation and

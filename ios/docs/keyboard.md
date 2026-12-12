@@ -655,6 +655,55 @@ work as before: no swipe starts on them, and none once an accent menu is open. A
 that lifts on the key it went down on, never more than 1.6 key pitches from it, is a
 tap that slid: its letter goes in as a tap's would ("a" dragged a little too far and
 back), unless it read as a word that starts and ends on that key ("lol").
+**Swipe in all languages** (Settings › Labs › Swipe in all languages,
+`experiments.swipeAllLanguages`, off by default): every language chosen in Settings ›
+Keyboard › Languages that swipes (one in Latin letters with a swipe word list of its
+own: English, Español, and with Swipe typing in more languages Français and Polski,
+Deutsch with German spatial autocorrect) is read at once, however many there are, so
+the space bar never has to switch language for a swipe. Two or more of them are one
+keyboard (`FullKeyboardView.swipeLanguages`): the space bar says "Multi" in place of a
+language's name and a slide along it switches nothing between them (a hold still moves
+the cursor), and the first of them in Settings › Keyboard › Languages leads: its keys
+and long presses, and its autocorrect, whichever was switched to last; it is kept as
+the language switched to, so with Switch dictation too, dictation on Automatic is in
+it. Reorder them there to change which leads. A chosen language that does not swipe, or
+has other letters (Русский, 한국어, Italiano), is not one of them and stays a stop of its
+own: the space bar then goes between "Multi" and it. With the switch off, Swipe typing
+off, VoiceOver on, or fewer than two chosen languages that swipe, nothing changes: the
+space bar names the language and switches it, and a swipe reads that one. Taps are
+autocorrected as before, in the leading language and bilingual autocorrect's second
+(`engine.partnerLanguage`, the next of them with a dictionary); only swipes read a third
+and fourth. Each language keeps its own `SwipeDecoder` on the same keys (an accented
+letter or ñ without a key of its own is read on its base letter's, as ever), each list
+is ranked as it is alone, and `SwipeLanguageMix` merges them: a reading pays up to 2.2
+nats (times the language weight) for being in a less likely language, -ln of its
+language's share of a softmax over the languages. The words before the cursor decide
+that (each word says up to 1.5 nats for each other language against the leading one, by
+which list has it and how often, the nearest counting most, six back at most); the
+leading language starts half a nat ahead; and with no words to go on (a new message),
+most of the lean of what was just swiped carries over, so a conversation stays in its
+language. A word several lists have keeps the cheapest reading, the strip's other
+readings can be of any of the languages, and a reading is cased and filtered by its own
+language's dictionary, spellings and never-suggest list, as on that language's own
+keyboard (bilingual autocorrect's second language's engine, or for a further language
+one made for it, `AutocorrectEngine.swipeCompanion`): Español's "con" and "negro" are
+read though French and English never offer them. Before, "hola" swiped while the space
+bar said English came out "holds", and a Spanish sentence took a swipe along the space
+bar first. The figures here are for two languages; each further one read adds its
+decoder's time to a swipe and one more list a path can be mistaken for. Measured
+with straight synthetic swipes on QWERTY at 390 pt (a scratch Mac Catalyst harness over
+the real `en.hextm` and `es.hextm`, 0.15 key pitches of noise on each key, 1,000 words
+sampled from each list's 12,000 commonest): after words in the same language top-1 is
+within half a point of that language's keyboard alone (English 95.6% against 96.0%,
+Spanish 92.8% against 93.0%, for the 2,000 commonest); with nothing before, English
+96.0% against 96.6% and Spanish 92.2% against 95.8% while the space bar says English;
+the first word after a change of language 87.6% (Spanish after English) and 90.0%
+(English after Spanish), the meant word among the strip's first two otherwise
+(top-3 98% and up); the 10,000 rarer words run two to five points lower throughout,
+with and without the second list. What is lost with nothing before is words that cross the same keys
+in both ("decisión" and "decision", "varios" and "various"), which only the lean can
+tell apart. Unmeasured on real fingers and on any pair but English and Spanish; a
+decode takes twice as long (two lists).
 `SwipeDecoder` is a shape-matching decoder after SHARK2: the path is resampled to 32
 points in key pitches; words come from the language's typing model by the keys the
 path starts and ends near (up to 4 start keys; each start letter is one range of the sorted word list,
@@ -744,6 +793,8 @@ and autocorrect. English and Español chosen together are Apple's bilingual "Eng
 Spanish" keyboard (`KeyboardLanguageList.layout`): both type on the first one's keys and
 long presses, so English first is QWERTY with ñ on a held n in both, Español first keeps
 its ñ key in both, and the swipe switches the language they autocorrect and dictate in
+(with Settings › Labs › Swipe in all languages on, the space bar says "Multi" and
+switches nothing between the languages that swipe: under Swipe typing)
 (black box, iOS 27.2 simulator: Spanish added to Apple's English keyboard has no ñ key and
 English's long presses; English added to its Spanish keyboard keeps the ñ key and
 Spanish's). English and Deutsch together are its "English & German" keyboard the same way

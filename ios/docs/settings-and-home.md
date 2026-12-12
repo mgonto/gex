@@ -77,7 +77,9 @@ each page's title lined up with its cards' leading edge. An iPhone (compact widt
   empty appending nothing; on, every normal dictation in the app and in the keyboard ends with
   it on a line of its own, and one it already ends with is not added twice);
   **Languages**: Hinglish (Hindi in Latin letters), Greeklish (Greek in Latin letters),
-  Korean keyboard (두벌식), Swipe typing in more languages (on until turned off) and German spatial autocorrect
+  Korean keyboard (두벌식), Swipe typing in more languages (on until turned off), Swipe in all
+  languages (off until turned on; a swipe reads every chosen language that swipes, and the
+  space bar says "Multi" and stops switching between them) and German spatial autocorrect
   (greyed, its value kept, unless Autocorrect and Spatial autocorrect are on); **Keyboard
   layout**: Comma and period keys, Punctuation on the period key, Dvorak
   punctuation keys, Quick accents, ABC under the

@@ -14,9 +14,22 @@ import UIKit
 /// next three in the strip. Taps, holds for accents, and slides of a key or less keep
 /// working as before, and so do delete, the space bar's trackpad, 123 and the Hex key, which
 /// no swipe starts on.
+///
+/// With Settings › Labs › Swipe in all languages on, the path is read in every chosen
+/// language that swipes at once (`others`, `SwipeLanguageMix`): no switch on the space bar.
 @MainActor
 final class SwipeTyping {
     private(set) var decoder: SwipeDecoder
+    /// Settings › Labs › Swipe in all languages: the other chosen languages' decoders, read
+    /// beside `decoder` on the same keys. Empty with one language, or with the switch off.
+    private(set) var others: [SwipeDecoder]
+    /// Which language the last swipes were in, one lean for each of `others`
+    /// (`SwipeLanguageMix.carried`), for a swipe with no words before it to go on. In memory
+    /// only, for this keyboard's lifetime.
+    private var carriedLeans: [Double]
+    /// The casing and never-offer rules of each of `others` that is not bilingual
+    /// autocorrect's second language, by language code (`rules(for:)`).
+    private var companions: [String: AutocorrectEngine] = [:]
     private unowned let engine: FullKeyboardEngine
     /// The light trail behind the finger; the key plane holds it above its keys.
     let trail = SwipeTrailView()
@@ -85,13 +98,23 @@ final class SwipeTyping {
 
     var clock: () -> TimeInterval = { CACurrentMediaTime() }
 
-    init(engine: FullKeyboardEngine, model: TypingDecoderModel) {
+    init(engine: FullKeyboardEngine, model: TypingDecoderModel, others: [TypingDecoderModel] = []) {
         self.engine = engine
         decoder = SwipeDecoder(model: model)
+        // One decoder a language, the keyboard's own aside.
+        var read = [model.language]
+        var decoders: [SwipeDecoder] = []
+        for other in others where !read.contains(other.language) {
+            read.append(other.language)
+            decoders.append(SwipeDecoder(model: other))
+        }
+        self.others = decoders
+        carriedLeans = Array(repeating: 0, count: decoders.count)
         syncWords()
     }
 
     var model: TypingDecoderModel { decoder.model }
+    var otherModels: [TypingDecoderModel] { others.map(\.model) }
 
     /// How far a letter touch travels before it is a swipe: a key's width and gap.
     var threshold: CGFloat { engine.layout.swipePitch }
@@ -115,6 +138,23 @@ final class SwipeTyping {
         }
         extra.add(autocorrect.ownWords, cost: SwipeDecoder.ownWordCost, model: model)
         decoder.configureWords(neverSuggest: blocked, extraWords: extra)
+        for index in others.indices {
+            // Each other language reads its own words, less the ones its own keyboard never
+            // offers: a word that is a swear word in one language and an everyday one in another
+            // (French and Spanish "con", English and Spanish "negro") is still read in the other.
+            // Your own words stay the keyboard's.
+            let theirModel = others[index].model
+            let theirBlocked = OffensiveWords.bundled(theirModel.language).blocked(allowSwearing: autocorrect.allowsSwearing)
+            var theirs = SwipeDecoder.ExtraWords()
+            if theirModel.language == KeyboardLanguage.english.rawValue {
+                theirs.add(
+                    AutocorrectEngine.englishContractions, cost: { SwipeDecoder.costOfContraction($0) },
+                    model: theirModel, contractions: true
+                )
+            }
+            others[index].configureWords(neverSuggest: TypingDecoder.NeverSuggest(theirBlocked, model: theirModel), extraWords: theirs)
+        }
+        for companion in companions.values { autocorrect.shareSwipeRules(with: companion) }
     }
 
     // MARK: - Touches (from `KeyboardKeyPlaneView`)
@@ -249,13 +289,22 @@ final class SwipeTyping {
         let leftContext = engine.swipeLeftContext
         let snapshot = engine.swipeNeuralSnapshot(leftContext: leftContext)
         let limit = snapshot != nil ? SwipeNeuralBlend.candidateLimit : 8
+        let path = stroke.points.map(layout.joinedForSwipe)
+        let keys = engine.swipeKeys, previous = engine.swipePreviousWord, startsSentence = engine.swipeStartsSentence
         let candidates = decoder.decode(
-            stroke.points.map(layout.joinedForSwipe), times: stroke.times, keys: engine.swipeKeys,
-            previous: engine.swipePreviousWord, startsSentence: engine.swipeStartsSentence, limit: limit
+            path, times: stroke.times, keys: keys, previous: previous, startsSentence: startsSentence, limit: limit
         )
-        let (scored, neuralDiagnostic) = rankedCandidates(
+        let (ownScored, neuralDiagnostic) = rankedCandidates(
             candidates, snapshot: snapshot, recordDiagnostic: engine.typingLog != nil
         )
+        let leans = languageLeans(leftContext: leftContext)
+        let theirs = others.map { other in
+            rankedCandidates(
+                other.decode(path, times: stroke.times, keys: keys, previous: previous, startsSentence: startsSentence, limit: limit),
+                in: other, snapshot: snapshot
+            ).candidates
+        }
+        let scored = merged(ownScored, others: theirs, leans: leans, limit: limit)
         let capsLock = engine.shift.state == .locked
         let words = engine.autocorrect.readingsOfferingOwnCapitals(scored.map(\.text), capsLock: capsLock, model: model)
         let adjustedDiagnostic = neuralDiagnostic.map { diag in
@@ -283,12 +332,62 @@ final class SwipeTyping {
             engine.commitRescuedSwipeTap(id: id, at: start)
             return
         }
+        let before = engine.swipedWord
         engine.endSwipe(typing: words, points: stroke.points.count, decodeTime: elapsed,
                         topScore: scored.first.map { -$0.cost },
                         margin: scored.count > 1 ? scored[1].cost - scored[0].cost : nil,
                         scoredCandidates: engine.autocorrect.typingLMReadsField && engine.autocorrect.typingLM != nil ? scored : [],
                         leftContext: leftContext,
                         neuralDiagnostic: adjustedDiagnostic)
+        // What went in says which language the next swipe is likelier in.
+        if !others.isEmpty, let typed = engine.swipedWord, typed != before {
+            carriedLeans = SwipeLanguageMix.carried(after: typed.word, leans: leans, own: model, others: otherModels)
+        }
+    }
+
+    // MARK: - Several languages
+
+    /// Which language a swipe going in after `leftContext` is likelier in, one lean for each
+    /// of `others`: above zero that language's, below the keyboard's own.
+    private func languageLeans(leftContext: String) -> [Double] {
+        guard !others.isEmpty else { return [] }
+        return SwipeLanguageMix.resolved(
+            context: SwipeLanguageMix.leans(before: leftContext, own: decoder.model, others: otherModels),
+            carried: carriedLeans
+        )
+    }
+
+    /// Every language's ranked readings as one list, best first, and tells the engine which
+    /// language's rules each other language's reading answers to, so each is cased and
+    /// filtered as its own language's.
+    private func merged(
+        _ own: [SwipeDecoder.Candidate], others theirs: [[SwipeDecoder.Candidate]], leans: [Double], limit: Int
+    ) -> [SwipeDecoder.Candidate] {
+        guard !others.isEmpty else {
+            engine.swipeReadingRules = [:]
+            return own
+        }
+        let readings = SwipeLanguageMix.merge(own: own, others: theirs, leans: leans, limit: limit)
+        var rules: [String: AutocorrectEngine] = [:]
+        for reading in readings where reading.language > 0 {
+            rules[reading.candidate.text.lowercased()] = self.rules(for: others[reading.language - 1])
+        }
+        engine.swipeReadingRules = rules
+        return readings.map(\.candidate)
+    }
+
+    /// The autocorrect engine with `other`'s dictionary, spellings and never-offer list:
+    /// bilingual autocorrect's second language when that is `other`'s, else one kept here for
+    /// it (`AutocorrectEngine.swipeCompanion`), made when its language is first read. Nil for
+    /// a model whose language has no layout.
+    private func rules(for other: SwipeDecoder) -> AutocorrectEngine? {
+        let code = other.model.language
+        if let partner = engine.autocorrect.partner, partner.language.rawValue == code { return partner }
+        if let companion = companions[code] { return companion }
+        guard let language = KeyboardLanguage(rawValue: code) else { return nil }
+        let companion = engine.autocorrect.swipeCompanion(for: language)
+        companions[code] = companion
+        return companion
     }
 
     /// Whether a swipe was a press on delete: it went down within a key or so of the delete
@@ -363,8 +462,12 @@ final class SwipeTyping {
         let lower = word.lowercased()
         if Self.microRollEverydayWords.contains(lower) { return false }
         if engine.autocorrect.ownWords.contains(where: { $0.lowercased() == lower }) { return false }
-        guard let index = model.index(of: lower) else { return true }
-        return model.unigramCost(index) > Self.microRollCommonCost
+        // Common in any language being swiped is common.
+        let costs = ([model] + otherModels).compactMap { model in
+            model.index(of: lower).map(model.unigramCost)
+        }
+        guard let cost = costs.min() else { return true }
+        return cost > Self.microRollCommonCost
     }
 
     /// How far (key pitches) a swipe may go from where it went down and still be a tap
@@ -399,12 +502,27 @@ final class SwipeTyping {
         rankedCandidates(candidates, snapshot: snapshot).candidates.map(\.text)
     }
 
+    /// `ranked`, for a path read in several languages: `theirs` are the readings of it by
+    /// each of `others`, in their order.
+    func ranked(
+        _ candidates: [SwipeDecoder.Candidate], others theirs: [[SwipeDecoder.Candidate]], leans: [Double],
+        limit: Int, snapshot: TypingLMSnapshot? = nil
+    ) -> [String] {
+        let own = rankedCandidates(candidates, snapshot: snapshot).candidates
+        let theirRanked = zip(others, theirs).map { rankedCandidates($1, in: $0, snapshot: snapshot).candidates }
+        return merged(own, others: theirRanked, leans: leans, limit: limit).map(\.text)
+    }
+
+    /// `other` is another language's decoder when the readings are its own (Swipe in all
+    /// languages): they are weighed by its model and its language's names.
     private func rankedCandidates(
         _ candidates: [SwipeDecoder.Candidate],
+        in other: SwipeDecoder? = nil,
         snapshot: TypingLMSnapshot? = nil,
         recordDiagnostic: Bool = false
     ) -> (candidates: [SwipeDecoder.Candidate], diagnostic: SwipeNeuralBlend.Diagnostic?) {
-        let model = decoder.model
+        let model = (other ?? decoder).model
+        let autocorrect: AutocorrectEngine? = if let other { rules(for: other) } else { engine.autocorrect }
         let isEnglish = model.language == KeyboardLanguage.english.rawValue
         let englishNames = isEnglish && !engine.isUppercase && !engine.swipeStartsSentence
             ? HexWordList.bundled("en", "names")
@@ -423,12 +541,19 @@ final class SwipeTyping {
                           share >= TypingDecoder.strongProperNounShare else { return false }
                     return model.index(of: lower).map { model.unigramCost($0) > Self.commonNameCost } ?? false
                 }
-                guard !isEnglish, engine.swipeReadsAsName(text) else { return false }
+                guard !isEnglish, let autocorrect, Self.readsAsName(text, in: autocorrect) else { return false }
                 return model.index(of: text).map { model.unigramCost($0) > Self.commonNameCost } ?? true
             },
-            spelling: { lower in engine.autocorrect.modelSpelling(of: lower) },
+            spelling: { lower in autocorrect?.modelSpelling(of: lower) },
             recordDiagnostic: recordDiagnostic
         )
+    }
+
+    /// `FullKeyboardEngine.swipeReadsAsName`, by the dictionary of the language the reading
+    /// was swiped in.
+    private static func readsAsName(_ word: String, in autocorrect: AutocorrectEngine) -> Bool {
+        guard autocorrect.hasDictionary, word == word.lowercased(), word.count >= 2, let first = word.first else { return false }
+        return autocorrect.checker.isWordValid(first.uppercased() + word.dropFirst()) && !autocorrect.checker.isWordValid(word)
     }
 
     // MARK: - The word so far
@@ -441,20 +566,27 @@ final class SwipeTyping {
         guard now - lastPreviewAt >= Self.previewInterval else { return }
         previewInFlight = true
         lastPreviewAt = now
-        let decoder = decoder, keys = engine.swipeKeys, previous = engine.swipePreviousWord, startsSentence = engine.swipeStartsSentence
+        let decoder = decoder, others = others
+        let keys = engine.swipeKeys, previous = engine.swipePreviousWord, startsSentence = engine.swipeStartsSentence
         let leftContext = engine.swipeLeftContext
+        let leans = languageLeans(leftContext: leftContext)
         let initialSnapshot = engine.swipeNeuralSnapshot(leftContext: leftContext)
         let previewLimit = initialSnapshot != nil ? SwipeNeuralBlend.previewCandidateLimit : 3
         let points = swipe.stroke.points.map(engine.layout.joinedForSwipe), times = swipe.stroke.times, generation = generation
         Self.previewQueue.async { [weak self] in
             let candidates = decoder.decode(points, times: times, keys: keys, previous: previous, startsSentence: startsSentence, limit: previewLimit)
+            let theirs = others.map {
+                $0.decode(points, times: times, keys: keys, previous: previous, startsSentence: startsSentence, limit: previewLimit)
+            }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     self.previewInFlight = false
                     guard self.generation == generation, self.active != nil else { return }
                     let activeSnapshot = self.engine.swipeNeuralSnapshot(leftContext: leftContext) ?? initialSnapshot
-                    self.engine.showSwipePreview(self.ranked(candidates, snapshot: activeSnapshot))
+                    self.engine.showSwipePreview(self.ranked(
+                        candidates, others: theirs, leans: leans, limit: previewLimit, snapshot: activeSnapshot
+                    ))
                 }
             }
         }
