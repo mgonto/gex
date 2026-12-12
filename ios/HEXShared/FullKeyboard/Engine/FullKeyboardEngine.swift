@@ -1435,6 +1435,7 @@ final class FullKeyboardEngine {
     var isSwiping = false
     /// What the swipe under way reads as so far, for the strip.
     var swipePreview: String?
+    var swipeReadingRules: [String: AutocorrectEngine] = [:] // Other languages' readings: `swipeAutocorrect(for:)`.
 
     // MARK: - Layout
 

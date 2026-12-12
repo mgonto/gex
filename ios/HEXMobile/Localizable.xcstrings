@@ -4331,6 +4331,36 @@
         }
       }
     },
+    "Swipe in all languages" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用所有语言滑行键入"
+          }
+        }
+      }
+    },
+    "A swipe reads every keyboard language that swipes, and the space bar says Multi instead of switching between them" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滑行键入同时识别所有支持滑行的键盘语言，空格键显示“多语言”，不再在它们之间切换"
+          }
+        }
+      }
+    },
+    "Multi" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多语言"
+          }
+        }
+      }
+    },
     "English, Spanish, French and Polish" : {
       "localizations" : {
         "zh-Hans" : {

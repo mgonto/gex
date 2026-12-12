@@ -207,11 +207,21 @@ extension FullKeyboardView {
         let on = (swipeOverride ?? settings.swipeTyping) && settings.swipesIn(engine.language)
             && !UIAccessibility.isVoiceOverRunning
         let model = on ? settings.typingModel(for: engine.language) : nil
-        if plane.swipe?.model !== model {
-            plane.swipe = model.map { SwipeTyping(engine: engine, model: $0) }
+        let others = model == nil ? [] : swipeOtherModels(settings)
+        let reads = plane.swipe?.otherModels ?? []
+        if plane.swipe?.model !== model || reads.count != others.count || zip(reads, others).contains(where: { $0 !== $1 }) {
+            plane.swipe = model.map { SwipeTyping(engine: engine, model: $0, others: others) }
         } else {
             plane.swipe?.syncWords()
         }
+    }
+
+    /// Settings › Labs › Swipe in all languages: the word lists of the other languages a swipe
+    /// reads beside the keys' own language's (`swipeLanguages`, less the one that leads).
+    /// Empty with one language, with the switch off, or while a language outside them types.
+    private func swipeOtherModels(_ settings: FullKeyboardSettings) -> [TypingDecoderModel] {
+        guard readsAllLanguages else { return [] }
+        return swipeLanguages.dropFirst().compactMap { settings.typingModel(for: $0) }
     }
 
     func syncSpatialAutocorrect() {
