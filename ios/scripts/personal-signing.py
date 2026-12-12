@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Points the iOS project at your own Apple developer team, so a fork installs on your iPhone.
+
+Hex's bundle identifiers, App Group and team belong to its publisher: Xcode cannot sign them
+for anyone else. This rewrites them in place for a personal build:
+
+    scripts/personal-signing.py <TEAM_ID> <bundle prefix, e.g. com.example.hex>
+    xcodegen generate
+
+- the team (`DEVELOPMENT_TEAM`) and every bundle identifier in `project.yml`
+  (`anomaly.hex.mobile…` becomes `<prefix>.mobile…`);
+- the keyboard's bundle identifier the app looks for (`KeyboardSetup.swift`);
+- the App Group the app and the keyboard share (both entitlements files, `KeyboardBridge`);
+- the URL scheme the keyboard opens the app with, so a copy of Hex from TestFlight on the
+  same iPhone is never opened in its place;
+- Send feedback, left out of the build (an empty key in the gitignored
+  `HEXMobile/Feedback.local.xcconfig`, written only when there is none), so a changed build
+  files no reports with Hex's own. Delete that file to have it back.
+
+The result is a separate app with its own settings beside any other Hex. Keep the changes out
+of pull requests: `--undo` puts the tracked files back (`git checkout`).
+"""
+
+import pathlib
+import re
+import subprocess
+import sys
+
+IOS = pathlib.Path(__file__).resolve().parent.parent
+TEAM = "5NZ4Q7NXJ4"
+PREFIX = "anomaly.hex"
+GROUP = "group.anomaly.hex.mobile"
+SCHEME = "hex-dictation"
+FEEDBACK = "HEXMobile/Feedback.local.xcconfig"
+
+FILES = [
+    "project.yml",
+    "HEXMobile/KeyboardSetup.swift",
+    "HEXMobile/HEXMobile.entitlements",
+    "HEXKeyboard/HEXKeyboard.entitlements",
+    "HEXShared/KeyboardBridge.swift",
+    "HEXShared/KeyboardParakeetSettings.swift",
+]
+
+
+def fail(message: str) -> None:
+    sys.exit(f"personal-signing: {message}")
+
+
+def replace(text: str, pattern: str, replacement: str, name: str, least: int = 1) -> str:
+    out, count = re.subn(pattern, replacement, text)
+    if count < least:
+        fail(f"{name}: expected {pattern!r}; is the project already changed? Try --undo first.")
+    return out
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    if args == ["--undo"]:
+        subprocess.run(["git", "checkout", "--", *FILES], cwd=IOS, check=True)
+        print("Put back: " + ", ".join(FILES))
+        return
+    if len(args) != 2:
+        fail("usage: personal-signing.py <TEAM_ID> <bundle prefix> | --undo")
+    team, prefix = args
+    if not re.fullmatch(r"[A-Z0-9]{10}", team):
+        fail(f"{team!r} is not a team identifier (ten letters and digits, from developer.apple.com › Membership)")
+    if not re.fullmatch(r"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+", prefix):
+        fail(f"{prefix!r} is not a bundle prefix (like com.example.hex)")
+    if prefix == PREFIX:
+        fail("that is Hex's own prefix; pick one of yours")
+    group = f"group.{prefix}.mobile"
+    scheme = SCHEME + "-" + prefix.replace(".", "-").lower()
+
+    texts = {name: (IOS / name).read_text() for name in FILES}
+    bundle = re.escape(PREFIX) + r"\.mobile"
+
+    yml = texts["project.yml"]
+    yml = replace(yml, rf"(DEVELOPMENT_TEAM: ){TEAM}", rf"\g<1>{team}", "project.yml")
+    yml = replace(yml, rf"(bundleIdPrefix: ){re.escape(PREFIX)}\b", rf"\g<1>{prefix}", "project.yml")
+    yml = replace(yml, rf"(PRODUCT_BUNDLE_IDENTIFIER: ){bundle}", rf"\g<1>{prefix}.mobile", "project.yml", least=3)
+    yml = replace(yml, rf"(- ){SCHEME}\b", rf"\g<1>{scheme}", "project.yml")
+    texts["project.yml"] = yml
+
+    setup = "HEXMobile/KeyboardSetup.swift"
+    texts[setup] = replace(texts[setup], rf'(keyboardBundleID = "){bundle}', rf"\g<1>{prefix}.mobile", setup, least=2)
+
+    for name in ("HEXMobile/HEXMobile.entitlements", "HEXKeyboard/HEXKeyboard.entitlements", "HEXShared/KeyboardBridge.swift"):
+        texts[name] = replace(texts[name], re.escape(GROUP), group, name)
+
+    bridge = "HEXShared/KeyboardBridge.swift"
+    texts[bridge] = replace(texts[bridge], rf'"{SCHEME}"', f'"{scheme}"', bridge, least=2)
+    opener = "HEXShared/KeyboardParakeetSettings.swift"
+    texts[opener] = replace(texts[opener], rf'"{SCHEME}://', f'"{scheme}://', opener)
+
+    for name, text in texts.items():
+        (IOS / name).write_text(text)
+    print(f"Team {team}, bundle identifiers {prefix}.mobile…, App Group {group}, URL scheme {scheme}.")
+    feedback = IOS / FEEDBACK
+    if not feedback.exists():
+        feedback.write_text("// A personal build files no feedback with Hex's own.\nBELLHOP_REPORT_KEY =\n")
+        print(f"Send feedback is left out of this build ({FEEDBACK}; delete it to have it back).")
+    print("Next: xcodegen generate, then open HEXMobile.xcodeproj and run the HEXMobile scheme on your iPhone.")
+
+
+if __name__ == "__main__":
+    main()

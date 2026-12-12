@@ -51,3 +51,18 @@ TEST_RUNNER_HEX_SWIPE_REPLAY=/path/swipes.json xcodebuild test \
 
 See [`benchmark/typing-replay/README.md`](../benchmark/typing-replay/README.md) for the
 JSON schemas, scoring metrics, public datasets, and `convert.py` commands.
+
+### A fork on your own iPhone
+
+Hex's team, bundle identifiers and App Group are its publisher's, so Xcode signs them for no
+one else. `scripts/personal-signing.py <TEAM_ID> <bundle prefix>` (your team's ten-character
+identifier and a prefix of yours, like `com.example.hex`) rewrites them in `project.yml`, the
+two entitlements files, `KeyboardSetup`, and `KeyboardBridge`'s App Group, and gives the
+keyboard's "open Hex" URL scheme a suffix so it never opens another copy of Hex on the same
+iPhone. It also leaves Send feedback out of the build (an empty `BELLHOP_REPORT_KEY` in the
+gitignored `HEXMobile/Feedback.local.xcconfig`, written only when there is none), so a changed
+build files no reports with Hex's own. Then `xcodegen generate`, open `HEXMobile.xcodeproj`,
+and run the HEXMobile scheme on the iPhone: the result is a separate app with its own settings.
+Signed with a free Apple ID it stops opening after seven days until it is run from Xcode again;
+a paid developer membership signs it for a year. `scripts/personal-signing.py --undo` puts the
+files back, and they stay out of pull requests.
