@@ -302,8 +302,12 @@ nonisolated enum StallWatch {
                             last = now
                             since = tick
                         } else if tick - since >= limit {
-                            work.cancel()
+                            // The stall is the outcome, so it is recorded before the operation
+                            // is cancelled: cancelled first, the operation's own
+                            // `CancellationError` could get there ahead of it from another
+                            // thread and read as the caller having cancelled.
                             outcome.finish(.failure(Stalled()))
+                            work.cancel()
                             return
                         }
                     }
