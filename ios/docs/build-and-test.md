@@ -36,6 +36,23 @@ compiles it, loads it and asks it a word boundary and a clause. `scripts/typing-
 replay types with the switch on when `TEST_RUNNER_HEX_TYPING_GATE_SMART_CONTEXT=1` is set
 beside `HEX_TYPING_LM_DIR`.
 
+Labs › Remote transcription's tests never reach the network: a transport of their own
+answers for the service. Two more are skipped unless a key is passed and then send the
+bundled two-second recording to ElevenLabs, once as an upload and once through the
+streaming model (`RemoteTranscriptionTests.testTheRealService…`). The key is read from
+`ELEVENLABS_API_KEY`, which for a Mac lives in `.env` at the repository's root (ignored by
+git, with `.env.*`; never commit a key, and never put one in a scheme or a script):
+
+```sh
+set -a; . ../.env; set +a
+TEST_RUNNER_ELEVENLABS_API_KEY="$ELEVENLABS_API_KEY" xcodebuild test \
+  -project HEXMobile.xcodeproj -scheme HEXMobile -destination "id=<SIM_UDID>" \
+  -only-testing:HEXMobileTests/RemoteTranscriptionTests
+```
+
+The `.env` never reaches an iPhone: there the key is pasted into Labs › Remote
+transcription and kept in the Keychain.
+
 ### Measuring keyboard latency
 
 Three tests print what the keyboard's own work costs, in milliseconds. Build them optimised

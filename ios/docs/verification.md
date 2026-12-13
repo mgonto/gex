@@ -84,6 +84,47 @@ What the simulator proves and what only a physical iPhone can.
   hinted word is heard, which is the Apple Speech hint's question above and as unmeasured
   there; and the ranking's numbers (three for a new word, 30 days, 500) are reasoned, not
   measured against anyone's typing.
+- **Remote transcription:** `RemoteTranscriptionTests` answer for the service with a
+  transport of their own and cover the switch (off by default; nothing is sent without
+  both the switch and a key), the request (the key in a header, the languages, the hints
+  as keyterms and which are left out, `no_verbatim` only where Clean up what I say would
+  drop fillers, the recording as raw samples found by walking the file's chunks), the
+  answer, every failure leaving the recording to the iPhone with its reason noted (a
+  refused key, no connection, a timeout, an error, an unreadable recording), the deadline,
+  a cancelled dictation, the languages and their order, the transcript's language read
+  from its words, the live session's address, its audio message and its messages turned
+  into settled and tentative words, and Labs' line. With a key passed
+  ([`build-and-test.md`](build-and-test.md)) two more send the bundled two-second
+  recording to the real service, as an upload and through the streaming model.
+  Measured against the service on 2026-12-13 with recordings of a Mac's own voices
+  (`say`, English and Mexican Spanish, 16 kHz mono; no person's speech):
+  - An upload of 3.7 to 4.8 seconds of audio came back in 0.7 to 1.5 s.
+  - Spanish audio sent with `language_code=en` and `secondary_language_codes=es` came back
+    in Spanish, and English audio sent with them the other way round came back in
+    English: the order doesn't decide what is written.
+  - The answer's `language_code` was the one sent both times (`eng` for the Spanish
+    audio), which is why Hex reads the language from the words.
+  - `secondary_language_codes` without `language_code` was refused with HTTP 500, twice.
+  - Raw samples with `file_format=pcm_s16le_16`, `timestamps_granularity=none` and
+    `tag_audio_events=false` were accepted and gave the same text.
+  - "a las diez" and "at ten" came back as "10:00".
+  - A Spanish sentence with English words in it ("standup", "deploy", "release") came back
+    with straight quotes around each English word, with every combination of languages
+    and with `no_verbatim`. Hex leaves them as the service wrote them; whether a person's
+    speech gets them is unmeasured.
+  - The streaming model's session started 0.3 s after the socket opened, each
+    `partial_transcript` held all the words since the last pause, and a 2.5 s pause
+    between a Spanish and an English sentence gave a `committed_transcript` for the first
+    and new partials for the second, each in its own language.
+  - After a sentence and its `committed_transcript`, 23 s of silence went up with no
+    message coming back, and the socket stayed open (a request timeout of 10 s is for
+    the connection, not for a pause in speech).
+
+  **Requires a physical iPhone:** a person's speech in either language and in both at
+  once, the key saved in the app and read by the keyboard (the Keychain test saves and
+  reads within one process, and is skipped in a build made with `CODE_SIGNING_ALLOWED=NO`,
+  which has no Keychain at all), the keyboard's request and its live words with Full
+  Access, and how the deadline feels on a slow connection.
 - **Spanish with vos:** `SpanishWithVosTests` cover the switch (off by default; on, Español
   is handed `es-vos.hextm` and no other language changes), the model against `es.hextm`
   word for word (every book word at its cost but the 14 that are vos's alone, 1,536 added,

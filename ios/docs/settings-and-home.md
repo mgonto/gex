@@ -67,14 +67,20 @@ each page's title lined up with its cards' leading edge. An iPhone (compact widt
   default until you choose, Medium or Strong; choosing one plays a key tick at it), Emoji key,
   Emoji suggestions (Full only; the strip's emoji, with or without the key) and Clear emoji
   history while either is on, which asks first; and a field to try the keyboard in.
-- **Privacy:** "Everything stays on this iPhone", Learn how I type (what it
+- **Privacy:** "Everything stays on this iPhone" (while Labs › Remote transcription is on
+  with a key: "What you dictate goes to ElevenLabs while Remote transcription is on.
+  Everything else stays on this iPhone"), Learn how I type (what it
   learned below the switch), and under **Advanced**, Record typing logs (off
   by default) with its Typing logs viewer while it's on; last, under **Feedback**, what
   Send feedback sends and when (only in a build with a report key).
 - **Labs**, in five groups: **Dictation**: While dictating, Two-language dictation, Keyboard
   words in dictation (off until turned on; dictation listens for the words the keys learned
   from you, the hundred you use most that no dictionary has), Show what goes in,
-  Live words from the speech model, Voice isolation and Clean up with Apple Intelligence;
+  Live words from the speech model, Voice isolation, Clean up with Apple Intelligence and,
+  in a card of its own, Remote transcription (off until turned on; below it while it's on,
+  the Service menu, the service's API key with Save key or Remove key, and a line saying
+  where dictations go; `RemoteTranscriptionSettingsSection`, see
+  [`dictation.md`](dictation.md#remote-transcription-settings--labs--remote-transcription));
   **Output**: Signature (below the switch while it's on, its one line, at most 200 characters,
   empty appending nothing; on, every normal dictation in the app and in the keyboard ends with
   it on a line of its own, and one it already ends with is not added twice);

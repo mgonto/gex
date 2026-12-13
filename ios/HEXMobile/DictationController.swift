@@ -781,16 +781,21 @@ final class DictationController {
             let transcribeStarted = Date()
 
             do {
-                let rawText = try await activeTranscriber.transcribe(
+                let heard = try await Self.transcribeCapture(
                     captureURL,
-                    vocabulary: session.preferences.recognitionHints
+                    seconds: finalDuration,
+                    preferences: session.preferences,
+                    language: session.language,
+                    with: activeTranscriber
                 )
+                let rawText = heard.text
                 guard let self, self.jobGeneration == captureGeneration, !Task.isCancelled else {
                     return
                 }
                 // The steps in-keyboard dictation runs too, plus Apple Intelligence's cleanup,
                 // in the language the transcript came out in.
-                let transcriptLanguage = await activeTranscriber.lastTranscriptLanguage ?? session.language
+                let localLanguage = await activeTranscriber.lastTranscriptLanguage
+                let transcriptLanguage = heard.language ?? localLanguage ?? session.language
                 let pipeline = DictationPipeline(
                     preferences: session.preferences,
                     language: transcriptLanguage
@@ -839,7 +844,7 @@ final class DictationController {
                 if keyboardJobID != nil {
                     let dictationStages: DictationStages? = TypingLogSettings().isEnabled
                         ? DictationStages(
-                            engine: self.engineName,
+                            engine: heard.engineName ?? self.engineName,
                             language: self.transcriptionLanguage,
                             style: session.preferences.style.rawValue,
                             recordedMS: Int((finalDuration * 1000).rounded()),

@@ -40,7 +40,8 @@ than starting needs (`os_proc_available_memory`: 32 MB for the first
 dictation, 24 MB once the capture web view is loaded) Dictate and the Hex key
 say "Not enough memory to dictate here" in one line with **Open Hex** and ✕
 instead, and nothing opens unless Open Hex is tapped (`KeyboardDictationBlock`);
-Dictate works again by itself once there is room. Audio never leaves the iPhone. From iOS 26 Hex
+Dictate works again by itself once there is room. Audio never leaves the iPhone unless
+Labs › Remote transcription is on ([below](#remote-transcription-settings--labs--remote-transcription)). From iOS 26 Hex
 never asks for Speech Recognition access: that permission covers `SFSpeechRecognizer`,
 which Hex uses only before iOS 26, and `SpeechAnalyzer` runs without it in the app and
 the keyboard alike (a TestFlight tester who turned it off dictated, iOS 27.0.1, build 51).
@@ -697,6 +698,107 @@ belongs in Custom vocabulary (hold the word in the strip, Add to vocabulary). Hi
 best effort and Apple Speech's alone, as Custom vocabulary's are: Parakeet's batch path
 gets none. Delete what Hex learned empties the keys' list and the counts, and with them
 these hints.
+
+## Remote transcription (Settings › Labs › Remote transcription)
+
+Off by default (`experiments.remoteTranscription`, App Group; `RemoteTranscriptionSettings`).
+This is the one switch in Hex that sends audio off the iPhone. On, with a key saved for the
+service picked under it, a finished dictation's recording goes to that service and the
+transcript it sends back is what Hex formats and types. Off, or on without a key, nothing
+leaves the iPhone and dictation is exactly as it is without the switch:
+`RemoteTranscriptionSettings.active` is the only place that decides, and it is nil unless
+both hold.
+
+**Service.** A menu of `RemoteTranscriptionVendor`, today one: ElevenLabs Scribe v3
+(`experiments.remoteTranscription.vendor`; a value Hex no longer knows reads as the first).
+Another service is a case there, a client beside `ElevenLabsScribe`, and a branch in
+`RemoteTranscription.transcribe` and `liveSource`.
+
+**Key.** Your own API key for the service, pasted once into the field under the menu. It is
+kept in the Keychain (`RemoteTranscriptionKeychain`, in the App Group's access group so the
+keyboard reads the key the app saved; this iPhone only, never iCloud Keychain or a restore
+onto another device), never in the App Group's defaults, and never shown again: the field
+gives way to Remove key. The line under it says where dictations go now, and why the last
+one was transcribed on the iPhone when it was (`RemoteTranscriptionProblem`: the key was
+refused, the service couldn't be reached, it took too long, it answered with an error).
+
+**Where it runs.** In the three places Hex turns speech into words, each time before the
+iPhone's own engine and with that engine as the fallback:
+
+- The app's dictation and the warm session (`DictationController.transcribeCapture`).
+- The keyboard's own dictation, the recording an earlier keyboard left included
+  (`KeyboardTranscription.transcribe`). A keyboard reaches the network only with Full
+  Access, which its own dictation needs already.
+- The words shown while the keyboard records (`KeyboardLiveDictation.resolve`,
+  `RemoteTranscription.liveSource`), below.
+
+The engine picked in Settings › Dictation is untouched and stays loaded as before, so
+turning the switch off, or losing the connection, costs nothing.
+
+**What is sent.** A finished recording goes up once to `POST /v1/speech-to-text` with
+`model_id=scribe_v3` (`ElevenLabsScribe.request`):
+
+- The audio, as raw 16 kHz mono 16-bit samples (`file_format=pcm_s16le_16`) when the
+  recording is exactly that, which both of Hex's captures are; `WAVFile.pcm16kMono` finds
+  the samples by walking the file's chunks, since a recorder may put others first. Anything
+  else goes as the file it is.
+- The languages to expect (`RemoteTranscriptionLanguages.current`): the dictation's own
+  language as `language_code`, then each other keyboard language as
+  `secondary_language_codes`. With English and Español as keyboards that is both, whichever
+  one the dictation was started in, and the service writes each stretch in the language it
+  was said in.
+- The recognition hints as `keyterms`: the same list the iPhone's model gets
+  (`DictationCorrections.recognitionHints`: Custom vocabulary, the learned fixes' meant
+  words, and the keyboard's words while Labs › Keyboard words in dictation is on), at most
+  100. `ElevenLabsScribe.keyterms` leaves out what the service refuses: a term over 50
+  characters or five words, or with any of `< > { } [ ] \`.
+- `no_verbatim=true`, which has the service leave out filler words and false starts, only
+  where Hex's own Clean up what I say takes them out: its switch on and a style other than
+  Verbatim (`DictationPipeline.Preferences.remoteDropsFillers`). With that switch off, or in
+  Verbatim, the service is asked for every word as it was said.
+- `tag_audio_events=false` and `timestamps_granularity=none`: a dictation wants no
+  "(laughter)" and no timings.
+
+Nothing else: not the field, the app you're typing in, the text around the cursor, or
+anything about the iPhone. The service's rewriting pass (`transcript_edit`, an instruction
+it applies to the transcript) is not used. Clean up what I say, Hex's styles, spoken
+punctuation, replacements and the rest of `DictationPipeline` run on the transcript as
+they do on the iPhone's.
+
+**The transcript's language.** The service's answer repeats the `language_code` it was
+sent, whatever was spoken, so Hex reads the language from the words
+(`RemoteTranscriptionLanguages.identifier(of:)`, `NLLanguageRecognizer` held to the
+languages sent; when it isn't sure, the dictation's own). That language is what the
+pipeline formats in, as `lastTranscriptLanguage` is for the iPhone's engines.
+
+**Live words.** While the keyboard records with Live words on, the words come from the
+service's streaming model instead of Apple's recogniser or Parakeet
+(`ElevenLabsLiveTranscriber`: a WebSocket to `/v1/speech-to-text/realtime` with
+`model_id=scribe_v3_live`, the same languages, and `commit_strategy=vad`). The capture's
+chunks are resampled to 16 kHz and sent a tenth of a second at a time; audio is held until
+the session starts, for four seconds at most. Each `partial_transcript` holds every word
+since the last pause and replaces what is shown, its last two words tentative
+(`ElevenLabsScribeLive.transcript`); a `committed_transcript` settles that stretch. It
+takes no hints, as the iPhone's live sources take none, and it is only the preview: the
+text that stays always comes from the finished recording. If the session can't start or
+the service ends it, the dictation goes on without live words.
+
+**When the service can't.** `RemoteTranscription.attempt` returns nil and the iPhone
+transcribes the same recording: no connection, a refused key, an error or an unreadable
+answer, an empty transcript (the iPhone's engine then says nothing was said in its own
+way), or no answer within `10 + seconds / 4` seconds of a recording `seconds` long. A
+dictation is never lost to the network, and one that is cancelled sends nothing more. The
+request uses a session with no cache and no cookies (`RemoteTranscription.session`).
+
+**Logs.** A line a dictation, with the service, the seconds of audio, how long it took,
+the number of characters and the language; a failure's line has its kind. Never the
+words, the key, or an address. With Record typing logs on, a dictation the service wrote
+names the service as its engine.
+
+**What Hex says about privacy.** While the switch is on with a key, the lock line in
+onboarding (`OnboardingPrivacyLine`) and the top of Settings › Privacy say that what you
+dictate goes to the service, and the microphone prompt says audio stays on the iPhone
+unless Remote transcription is on.
 
 ## Word replacements and Hex words files (Settings › Dictation › Custom vocabulary)
 

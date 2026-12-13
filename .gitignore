@@ -21,3 +21,8 @@ __pycache__/
 /.render
 /captures
 /ios/scripts/.build-german-capitals/
+
+# API keys for local tests. Never committed.
+.env
+.env.*
+!.env.example

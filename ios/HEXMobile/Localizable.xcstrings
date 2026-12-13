@@ -4371,6 +4371,146 @@
         }
       }
     },
+    "Remote transcription" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程转写"
+          }
+        }
+      }
+    },
+    "Sends what you dictate to a speech service you pick, with your own key. Off, your voice stays on this iPhone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把你听写的内容发送到你选择的语音服务，使用你自己的密钥。关闭时，你的声音只留在这台 iPhone 上。"
+          }
+        }
+      }
+    },
+    "Service" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务"
+          }
+        }
+      }
+    },
+    "The service is told to expect your dictation language and your other keyboards' languages, and gets the same word hints as the model on this iPhone. Without a connection, Hex dictates on this iPhone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务会被告知你的听写语言和其他键盘的语言，并收到与这台 iPhone 上的模型相同的词语提示。没有网络连接时，Hex 会在这台 iPhone 上听写。"
+          }
+        }
+      }
+    },
+    "API key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API 密钥"
+          }
+        }
+      }
+    },
+    "Save key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存密钥"
+          }
+        }
+      }
+    },
+    "Remove key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除密钥"
+          }
+        }
+      }
+    },
+    "Hex couldn't save the key. Your voice stays on this iPhone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hex 无法保存密钥。你的声音只留在这台 iPhone 上。"
+          }
+        }
+      }
+    },
+    "Until you save a key from %@, your voice stays on this iPhone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你保存 %@ 的密钥之前，你的声音只留在这台 iPhone 上。"
+          }
+        }
+      }
+    },
+    "Key saved. Your dictations go to %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密钥已保存。你的听写会发送到 %@。"
+          }
+        }
+      }
+    },
+    "%@ refused this key, so Hex dictated on this iPhone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 拒绝了这个密钥，所以 Hex 在这台 iPhone 上完成了听写。"
+          }
+        }
+      }
+    },
+    "Hex couldn't get the last dictation from %@, so it dictated on this iPhone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hex 未能从 %@ 取得上一次听写，所以在这台 iPhone 上完成了听写。"
+          }
+        }
+      }
+    },
+    "Your voice goes to %@ while Remote transcription is on." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启远程转写时，你的声音会发送到 %@。"
+          }
+        }
+      }
+    },
+    "What you dictate goes to %@ while Remote transcription is on. Everything else stays on this iPhone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启远程转写时，你听写的内容会发送到 %@。其他所有内容都保留在这台 iPhone 上。"
+          }
+        }
+      }
+    },
     "Swipe in all languages" : {
       "localizations" : {
         "zh-Hans" : {

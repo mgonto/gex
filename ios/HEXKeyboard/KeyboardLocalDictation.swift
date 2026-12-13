@@ -1032,7 +1032,8 @@ final class KeyboardLocalDictation {
             }
             do {
                 let (heard, language, _) = try await KeyboardTranscription.transcribe(
-                    record.url, hints: preferences.recognitionHints, audioSeconds: record.seconds
+                    record.url, hints: preferences.recognitionHints, audioSeconds: record.seconds,
+                    dropsFillers: preferences.remoteDropsFillers
                 )
                 let steps = await DictationPipeline(preferences: preferences, language: language.identifier)
                     .run(heard, translationSource: language.locale.language)
@@ -1168,7 +1169,9 @@ final class KeyboardLocalDictation {
             defer { Self.transcribingJobs.remove(job.id) }
             let started = Date()
             do {
-                let (heard, language, engine) = try await KeyboardTranscription.transcribe(url, hints: hints, audioSeconds: seconds)
+                let (heard, language, engine) = try await KeyboardTranscription.transcribe(
+                    url, hints: hints, audioSeconds: seconds, dropsFillers: preferences.remoteDropsFillers
+                )
                 // A recording left for the next keyboard stays until its text is held.
                 if !job.interrupted { try? FileManager.default.removeItem(at: url) }
                 let locale = language.identifier

@@ -110,6 +110,13 @@ final class KeyboardLiveDictation {
             return
         }
         let rate = sampleRate
+        // Labs › Remote transcription: while it is on with a key, the service that writes the
+        // text reads the live words too, from its streaming model.
+        if let source = RemoteTranscription.liveSource(sampleRate: rate, log: { KeyboardProbeLog.shared.write($0) }) {
+            KeyboardProbeLog.shared.write("live: remote")
+            attach(source)
+            return
+        }
         // Labs › Live words from the speech model: the model that writes the text reads the
         // words too, when it's loaded for this dictation. Apple's recogniser otherwise.
         if KeyboardParakeet.shared.readsLiveWords,

@@ -5,7 +5,8 @@ import SwiftUI
 /// Smart context autocorrect, Swipe typing in more languages, Trackpad haptics, and Steadier
 /// key haptics, which are on until turned off. They live in the App Group so the keyboard reads
 /// them too. Smart context autocorrect is the one with a download (`TypingLMDownload`), shown
-/// under its switch.
+/// under its switch. Remote transcription is the one that sends anything off the iPhone
+/// (`RemoteTranscriptionSettingsSection`), in a card of its own under Dictation.
 struct ExperimentsSettingsPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var revision = 0
@@ -196,6 +197,8 @@ struct ExperimentsSettingsPage: View {
                 }
             }
         }
+
+        RemoteTranscriptionSettingsSection(revision: $revision)
     }
 
     private var whileDictatingRow: some View {

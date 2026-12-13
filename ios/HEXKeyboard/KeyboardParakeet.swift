@@ -589,11 +589,33 @@ nonisolated final class FootprintPeak: @unchecked Sendable {
     }
 }
 
-/// The keyboard's transcription: Parakeet where `KeyboardParakeet` can, else Apple's speech
-/// recognition exactly as before (`KeyboardSpeech`). Returns the engine's name with the text.
+/// The keyboard's transcription: Labs › Remote transcription's service while it is on, else
+/// Parakeet where `KeyboardParakeet` can, else Apple's speech recognition exactly as before
+/// (`KeyboardSpeech`). Returns the engine's name with the text.
 @available(iOS 26.0, *)
 enum KeyboardTranscription {
-    static func transcribe(_ url: URL, hints: [String], audioSeconds: Double) async throws -> (String, SpeechLanguage, String) {
+    static func transcribe(
+        _ url: URL,
+        hints: [String],
+        audioSeconds: Double,
+        dropsFillers: Bool = false
+    ) async throws -> (String, SpeechLanguage, String) {
+        // Labs › Remote transcription: the picked service first while it is on with a key.
+        // Whatever it can't do (no connection, a refused key, too slow), the keyboard's own
+        // engines below transcribe the recording as without the switch. `dropsFillers` is for
+        // the service alone: the engines below write every word, as they always have.
+        if let heard = try await RemoteTranscription.attempt(
+            url,
+            hints: hints,
+            dropsFillers: dropsFillers,
+            audioSeconds: audioSeconds,
+            languages: .current(),
+            log: { KeyboardProbeLog.shared.write($0) }
+        ) {
+            let language = SpeechLanguage(locale: Locale(identifier: heard.language), module: .speech)
+            noteLanguage(language)
+            return (heard.text, language, "\(heard.vendor.displayName) (keyboard)")
+        }
         if CohereNanoSettings().isEnabled,
            let cohere = await KeyboardCohereNano.shared.transcribe(url, audioSeconds: audioSeconds) {
             noteLanguage(cohere.language)

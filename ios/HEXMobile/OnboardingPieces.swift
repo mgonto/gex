@@ -201,10 +201,16 @@ struct OnboardingFailure: View {
     }
 }
 
-/// The lock line under Setting up Hex and the permissions.
+/// The lock line under Setting up Hex and the permissions. While Labs › Remote transcription
+/// sends dictations to a service, it says so instead.
 struct OnboardingPrivacyLine: View {
     var body: some View {
-        Label("Your voice never leaves this iPhone.", systemImage: "lock")
+        let remote = RemoteTranscriptionSettings().active?.vendor.company
+        Label(
+            remote.map { String(localized: "Your voice goes to \($0) while Remote transcription is on.") }
+                ?? String(localized: "Your voice never leaves this iPhone."),
+            systemImage: remote == nil ? "lock" : "network"
+        )
             .font(.subheadline)
             .foregroundStyle(HexTheme.textMuted)
             .multilineTextAlignment(.center)

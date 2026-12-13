@@ -42,6 +42,17 @@ iPhone keyboard (`ios/`). It follows upstream's `dev` and adds:
   language ("tambien " made "también " comes back as typed). From
   [Jex](https://github.com/joelhooks/jex), another fork of this keyboard. See
   [`ios/docs/keyboard.md`](ios/docs/keyboard.md#pull-down-to-undo-autocorrect-settings--labs--typing-off-by-default).
+- **Remote transcription** (Settings › Labs, off by default). Dictation can be
+  transcribed by a speech service instead of the model on the iPhone, with an
+  API key of your own that stays in the iPhone's Keychain. A menu picks the
+  service; today it is ElevenLabs Scribe v3. The service is told to expect
+  your dictation language and your other keyboard languages, so English and
+  Español can be spoken in one dictation, and it gets the same word hints the
+  iPhone's model gets. The words shown while the keyboard records come from
+  the service's streaming model. Whenever the service can't be reached, the
+  iPhone transcribes the recording itself. Until the switch is on and a key is
+  saved, no audio leaves the iPhone. See
+  [`ios/docs/dictation.md`](ios/docs/dictation.md#remote-transcription-settings--labs--remote-transcription).
 
 Swipe in all languages is also on a branch of its own on top of upstream's
 `dev`: `labs-swipe-all-languages`.
