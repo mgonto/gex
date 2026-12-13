@@ -29,12 +29,21 @@ extension FullKeyboardEngine {
         if let staged, Self.follows(staged, in: before, ending: token) {
             autocorrect.noteStood(staged.word)
         }
+        if let token, before.hasSuffix(token) { autocorrect.noteUsed(token) }
         // Its taps are read with the centres the decoder reads them with: Adaptive touch's, or
         // the keys' moved by Learn how I type's tap offsets.
         if let token, before.hasSuffix(token), autocorrect.isOwnWordCandidate(token),
            AutocorrectEngine.tapsFit(token, taps: taps, keys: autocorrect.decoderKeys) {
             stagedOwnWord = StagedOwnWord(word: token, tail: String(before.suffix(StagedOwnWord.tailLength)))
         }
+    }
+
+    /// `word` went in by a swipe: for one of your learned words that is a day of use
+    /// (`AutocorrectEngine.noteUsed`), as a typed one is when it ends. Only where Learn how I
+    /// type may learn, as `ownWordEnded`.
+    func ownWordSwiped(_ word: String) {
+        guard learning != nil, target.isSecureTextEntry != true else { return }
+        autocorrect.noteUsed(word)
     }
 
     /// Whether `staged` is still the word right before the one ending `before` (`token`, or

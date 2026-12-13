@@ -120,6 +120,17 @@ struct ExperimentsSettingsPage: View {
             SettingsDivider()
 
             SettingsToggleRow(
+                title: String(localized: "Keyboard words in dictation"),
+                detail: String(localized: "Dictation listens for the words the keyboard learned from you, the ones you use most first"),
+                isOn: toggleBinding(
+                    { KeyboardWordsInDictationSettings().isEnabled },
+                    { KeyboardWordsInDictationSettings().isEnabled = $0 }
+                )
+            )
+
+            SettingsDivider()
+
+            SettingsToggleRow(
                 title: String(localized: "Show what goes in"),
                 detail: String(localized: "The words over the keys are provisional: the text Hex inserts can read differently. This shows that text for a moment before it goes in."),
                 isOn: toggleBinding(

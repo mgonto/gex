@@ -196,7 +196,11 @@ autocorrect count (`TypingJournal.allows`). Nothing leaves the iPhone.
   ends its count. Dictated words don't count: a dictation's text is never handed to the
   keys for this. With Learn each language separately each language has its own list and
   its own counts. Delete what Hex learned erases the words and the counts, in a running
-  keyboard too.
+  keyboard too. While Labs › Keyboard words in dictation is on, the keys also count the
+  days each learned word is typed or swiped again and left in place (`noteUsed`, kept
+  beside the list as `keyboard.learnedWords.uses`), for dictation to choose its hundred
+  hints by (see [`dictation.md`](dictation.md)); off, nothing is counted, and Delete what
+  Hex learned erases the counts with the words.
 - **Dictation:** from the full keyboard and the dictation bar alike, the
   keyboard remembers each dictation by the text around it
   (`DictationEditTracker`), finds it again after edits through Hex's keys and

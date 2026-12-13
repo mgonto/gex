@@ -18,6 +18,15 @@ iPhone keyboard (`ios/`). It follows upstream's `dev` and adds:
   model) keeps its own stop on the space bar. French and Polish join once
   Labs › Swipe typing in more languages is on. See
   [`ios/docs/keyboard.md`](ios/docs/keyboard.md#swipe-typing-settings--keyboard--swipe-typing).
+- **Keyboard words in dictation** (Settings › Labs, off by default). The words
+  the keyboard learned from you (a name you kept over an autocorrection, a word
+  of your own you keep typing) are handed to dictation as words to listen for.
+  The keyboard may know thousands and dictation takes 100 hints, so they are
+  ranked each time: your Custom vocabulary first, then the keyboard's words no
+  dictionary has, the ones you use most and most recently ahead (a word just
+  learned starts near the top and stays only if you keep using it), and never
+  a token nobody says ("jajaja", "tmb", "holaaa"). See
+  [`ios/docs/dictation.md`](ios/docs/dictation.md#keyboard-words-in-dictation-settings--labs--keyboard-words-in-dictation).
 - **A delete key that answers.** A press that lands on the edge of the letter
   beside or above delete and slides onto delete now deletes, and repeats while
   held. Before, it typed the letter, or drew a swipe that typed nothing.

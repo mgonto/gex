@@ -7,14 +7,19 @@ import Foundation
 /// keyboard sessions. The sessions on the way (`Pending`) are counted beside the list while
 /// Learn how I type is on, so they add up across keyboard processes (iOS ends the keyboard
 /// between them more often than not); off, they live in the keyboard's memory and nothing
-/// new is stored. Delete what Hex learned removes the words and the counts, and a keyboard
+/// new is stored. While Labs › Keyboard words in dictation is on, how much each learned word
+/// is used is kept beside the list too (`Use`, `noteUsed`), for dictation to pick its hints
+/// by. Delete what Hex learned removes the words, the counts and the uses, and a keyboard
 /// that loaded them earlier drops its copy.
 @MainActor
 final class LearnedWordsStore {
     nonisolated static let defaultsKey = "keyboard.learnedWords"
     nonisolated static let scopedPrefix = defaultsKey + "."
     static let maxWords = 10_000
-    static let maxBytes = 256 * 1024
+    nonisolated static let maxBytes = 256 * 1024
+    /// Learned words whose use is kept, per list; past it the least used go first. Dictation
+    /// hints a hundred.
+    static let maxUses = 500
     /// Keyboard sessions a word no dictionary knows is typed and left to stand in before it
     /// is learned: one slip left in a message is one session, the same one again in another
     /// is rare, and a third in a third is rarer than the word being yours.
@@ -48,6 +53,28 @@ final class LearnedWordsStore {
         }
     }
 
+    /// How much a learned word is used (Labs › Keyboard words in dictation): a count of the days
+    /// it was typed or swiped and left in place, halved for every `halfLife` days since, and the
+    /// day of the last one (days since 1970). No text around it and no time of day, and
+    /// nothing for a word that is not on the list.
+    nonisolated struct Use: Codable, Equatable, Sendable {
+        /// Days after which a use counts half: a word you stopped using gives its place to the
+        /// ones you use now within a month or two.
+        static let halfLife = 30.0
+        /// What a word starts with on the day it is learned, as much as a word used on three
+        /// days: it was just typed in three sessions, or kept by hand, so it is likely the word
+        /// you are about to say, and it holds its place for a few weeks before it must earn it.
+        static let learned = 3.0
+
+        var score = 0.0
+        var day = 0
+
+        /// What the count is worth on `today`.
+        func score(on today: Int) -> Double {
+            score * pow(0.5, Double(max(0, today - day)) / Self.halfLife)
+        }
+    }
+
     /// The keyboard session under way (`beginSession`): a word that stood counts once in each.
     private static var session = 0
 
@@ -67,6 +94,10 @@ final class LearnedWordsStore {
     private var counted: Set<String> = []
     private var countedSession = -1
     private var loadedAt = Date().timeIntervalSince1970
+    /// The words whose use this keyboard counted on `usedDay` already: typing one again reads
+    /// and writes nothing.
+    private var usedToday: Set<String> = []
+    private var usedDay = 0
     /// The time, for the day a pending word was last seen; tests and replays set their own.
     var now: () -> TimeInterval = { Date().timeIntervalSince1970 }
 
@@ -101,6 +132,19 @@ final class LearnedWordsStore {
     /// Where this list's pending counts are kept, under `scopedPrefix` so `isScopedKey` finds it.
     private var pendingKey: String {
         storageKey + ".pending"
+    }
+
+    /// Where the uses of the list stored at `listKey` are kept, under `scopedPrefix` as well.
+    nonisolated static func usesKey(for listKey: String) -> String {
+        listKey + ".uses"
+    }
+
+    /// The uses kept for the list stored at `listKey`, as stored: another keyboard process may
+    /// have added to them.
+    nonisolated static func uses(in defaults: UserDefaults, for listKey: String) -> [String: Use] {
+        guard let data = defaults.data(forKey: usesKey(for: listKey)), data.count <= maxBytes,
+              let decoded = try? JSONDecoder().decode([String: Use].self, from: data) else { return [:] }
+        return decoded
     }
 
     var words: [String] {
@@ -199,6 +243,46 @@ final class LearnedWordsStore {
         }
         save()
         if wasPending { writePending() }
+        addUse(key, Use.learned)
+    }
+
+    /// `raw`, one of the learned words, was typed or swiped again and left in place: one more
+    /// day of use for it, once a day however often it is typed (`Use`). Kept only while Labs ›
+    /// Keyboard words in dictation is on, which is all that reads it
+    /// (`KeyboardWordsInDictationSettings`), and Learn how I type is: with either off, nothing
+    /// is counted and nothing is written. True when the day was counted.
+    @discardableResult
+    func noteUsed(_ raw: String) -> Bool {
+        dropIfErased()
+        let key = raw.lowercased()
+        guard wordSet.contains(key) else { return false }
+        return addUse(key, 1)
+    }
+
+    /// Adds `amount` to what `key`'s use is worth today, unless today was counted already, and
+    /// drops the uses of words no longer on the list and, past `maxUses`, of the least used of
+    /// the others: the word used just now always keeps its count, or one outside the limit
+    /// could never earn a place.
+    @discardableResult
+    private func addUse(_ key: String, _ amount: Double) -> Bool {
+        guard let defaults, storesPending, KeyboardWordsInDictationSettings(defaults: defaults).isEnabled else { return false }
+        let day = today
+        if usedDay != day {
+            usedDay = day
+            usedToday = []
+        }
+        guard usedToday.insert(key).inserted else { return false }
+        var uses = Self.uses(in: defaults, for: storageKey).filter { wordSet.contains($0.key) }
+        let had = uses.removeValue(forKey: key)
+        guard had?.day != day else { return false }
+        if uses.count >= Self.maxUses {
+            let ranked = uses.sorted { ($0.value.score(on: day), $1.key) > ($1.value.score(on: day), $0.key) }
+            uses = Dictionary(uniqueKeysWithValues: ranked.prefix(Self.maxUses - 1).map { ($0.key, $0.value) })
+        }
+        uses[key] = Use(score: (had?.score(on: day) ?? 0) + amount, day: day)
+        guard let data = try? JSONEncoder().encode(uses) else { return false }
+        defaults.set(data, forKey: Self.usesKey(for: storageKey))
+        return true
     }
 
     private var today: Int {
@@ -218,6 +302,7 @@ final class LearnedWordsStore {
         wordSet = []
         pending = [:]
         counted = []
+        usedToday = []
         loadedAt = erasedAt
     }
 

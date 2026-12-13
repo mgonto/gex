@@ -341,6 +341,7 @@ extension FullKeyboardEngine {
         adaptiveTouch?.forget()
         // The swipe ends a word typed right before it, and shows the one before that stood.
         ownWordEnded(space ? AutocorrectEngine.currentToken(in: before) : nil, taps: taps, before: before)
+        ownWordSwiped(word)
         if let typingLog {
             let fields = [
                 TypingLogField("inserted", .string(inserted)),

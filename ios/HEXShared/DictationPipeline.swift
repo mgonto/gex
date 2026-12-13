@@ -172,6 +172,9 @@ nonisolated struct DictationPipeline: Sendable {
         var vocabulary: [String] = []
         var corrections: [DictationCorrection] = []
         var replacements: [DictationCorrection] = []
+        /// Labs › Keyboard words in dictation: the words the keys learned, best first
+        /// (`KeyboardWordsInDictationSettings.activeWords`). Hints only, never a spelling.
+        var keyboardWords: [String] = []
         var lowercase = false
         var formatLists = false
         var spokenPunctuation = false
@@ -181,9 +184,12 @@ nonisolated struct DictationPipeline: Sendable {
         var greeklish = false
         var endsWithPeriod = true
 
-        /// Custom vocabulary plus the learned fixes' meant words, for speech recognition hints.
+        /// Custom vocabulary, the learned fixes' meant words, then the keys' learned words, for
+        /// speech recognition hints.
         var recognitionHints: [String] {
-            DictationCorrections.recognitionHints(vocabulary: vocabulary, corrections: corrections)
+            DictationCorrections.recognitionHints(
+                vocabulary: vocabulary, corrections: corrections, keyboardWords: keyboardWords
+            )
         }
 
         static func current(
@@ -191,6 +197,7 @@ nonisolated struct DictationPipeline: Sendable {
             vocabulary: CustomVocabularySettings = CustomVocabularySettings(),
             corrections: [DictationCorrection] = [],
             replacements: WordReplacementsSettings = WordReplacementsSettings(),
+            keyboardWords: KeyboardWordsInDictationSettings = KeyboardWordsInDictationSettings(),
             lowercase: DictationLowercaseSettings = DictationLowercaseSettings(),
             lists: DictationListSettings = DictationListSettings(),
             punctuation: DictationPunctuationSettings = DictationPunctuationSettings(),
@@ -205,6 +212,7 @@ nonisolated struct DictationPipeline: Sendable {
                 vocabulary: vocabulary.activeTerms,
                 corrections: corrections,
                 replacements: replacements.activeCorrections,
+                keyboardWords: keyboardWords.activeWords,
                 lowercase: lowercase.isEnabled,
                 formatLists: lists.isEnabled,
                 spokenPunctuation: punctuation.isEnabled,

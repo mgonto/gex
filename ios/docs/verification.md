@@ -74,6 +74,16 @@ What the simulator proves and what only a physical iPhone can.
   `DictationTranscriber` wrote the listed spelling in 28 of 132 places against
   4 without them, so for English on a recent iPhone `SoundAlikeSpelling` is
   what writes a name the listed way.
+- **Keyboard words in dictation:** `KeyboardWordsInDictationTests` cover which of the
+  keys' words are hinted and in what order (a dictionary's words last, then by days of
+  use halved every 30, a new word's start, the hundred, tokens nobody says, two-letter
+  tokens, every language's list), what the keys count and when (once a day, a learned
+  word only, typed or swiped, never with the switch or Learn how I type off, never from a
+  secure field, 500 a list), Delete what Hex learned, and that a dictation carries them
+  after Custom vocabulary's terms as hints only. **Requires a physical iPhone:** whether a
+  hinted word is heard, which is the Apple Speech hint's question above and as unmeasured
+  there; and the ranking's numbers (three for a new word, 30 days, 500) are reasoned, not
+  measured against anyone's typing.
 - **Dictation languages:** `SpeechLanguagePickerTests` cover the picking rule
   and `DictationControllerTests` a language change during a dictation, Automatic
   following the keyboard's language, and Spanish never reaching Parakeet. The

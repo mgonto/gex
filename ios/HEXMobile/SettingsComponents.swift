@@ -493,6 +493,7 @@ enum SettingsSnapshotFixture {
         AppleIntelligenceCleanupSettings().isEnabled = false
         CustomVocabularySettings().isEnabled = on
         CustomVocabularySettings().terms = on ? ["OpenCode", "SwiftUI", "TestFlight"] : []
+        KeyboardWordsInDictationSettings().isEnabled = on
         DictationTranslationSettings().isEnabled = on
         LiveDictationSettings().showsPreview = true
         LiveDictationSettings().typesIntoField = on

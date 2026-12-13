@@ -131,4 +131,14 @@ extension AutocorrectEngine {
         learnedWordsChanged()
         return true
     }
+
+    /// `token` went in as it is, typed or swiped: if it is one of your learned words that is
+    /// one more day of use for it (`LearnedWordsStore.noteUsed`, only with Labs › Keyboard
+    /// words in dictation on), in this language's list and, where the bilingual partner keeps
+    /// its own, in that one. The words themselves don't change, so nothing the keys read is
+    /// rebuilt.
+    func noteUsed(_ token: String) {
+        learnedWords.noteUsed(token)
+        if let theirs = partner?.learnedWords, theirs !== learnedWords { theirs.noteUsed(token) }
+    }
 }

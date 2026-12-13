@@ -642,6 +642,62 @@ in-keyboard dictation (through build 130 the keyboard sent only Learn how I
 type's words: #2103 added the list's rewrite there but not its hint);
 Parakeet's batch path gets no hint.
 
+## Keyboard words in dictation (Settings › Labs › Keyboard words in dictation)
+
+Off by default (`experiments.keyboardWordsInDictation`, App Group;
+`KeyboardWordsInDictationSettings`). The keys keep a list of your own words
+(`LearnedWordsStore`: a word you kept over an autocorrection, or one no dictionary knows
+that you typed and left to stand in three sessions; see Learn how I type in
+[`keyboard.md`](keyboard.md)), and dictation never heard of them: a name the keys had
+learned still came out as the nearest word the speech model knew. On, those words join
+the recognition hints Apple Speech gets on iOS 26, in the app and in in-keyboard
+dictation, after Custom vocabulary's terms and the learned fixes' meant words
+(`DictationCorrections.recognitionHints`). Off, dictation is exactly as before.
+
+The hints stop at 100, Custom vocabulary's limit, and the keys may hold 10,000 words, so
+the words are ranked by how well a hint would serve each, afresh every time a dictation
+starts (`KeyboardWordsInDictationSettings.words`):
+
+- Your list first, then the learned fixes, then the keys' words: a word you listed by hand
+  is never crowded out, and one listed there already is not repeated.
+- Among the keys' words, the ones no bundled typing model has go before every one some
+  model has (every `.hextm` the keyboard ships is asked): a speech model already knows a
+  dictionary's words, and a name or a word of your own is what it gets wrong. A word you
+  kept that a dictionary knows only goes when there is room left, however much it is used.
+- Then the word you use most, lately. Beside each list the keys keep how much its words
+  are used (`LearnedWordsStore.Use`, `keyboard.learnedWords.uses` and
+  `keyboard.learnedWords.<code>.uses`): a learned word typed or swiped and left in place
+  counts a day of use, once a day however often it is typed, and a day counts half after
+  30 without it, so the count is how many days you used the word, the recent ones in
+  full. A word starts with three on the day it is learned (it was just typed in three
+  sessions, or kept by hand): it is hinted at once, the word you are likeliest to say
+  next, and keeps its place for a few weeks; after that it has to be used to stay ahead
+  of the words you do use. Words used alike go by which was learned last, which is also
+  the whole order for words learned before the switch was turned on.
+- A token nobody says is no hint at all (`looksSpoken`): one with a letter three times
+  running ("holaaa", "siii": a hint would have dictation write the long one where you
+  said the word), and in Latin letters one without a vowel ("tmb", "xq", "kkk") or made
+  of one laugh over and over ("jajaja", "hehe"). Nor is a word of fewer than three
+  letters or digits, or longer than a vocabulary term may be (64 characters).
+- With Learn each language separately on, every language's list is read, and a word on
+  several counts where it is used most.
+
+Only the day and the count are kept for a word, no text around it and no time of day, for
+500 words a list at most (past that the least used lose their count, never the one just
+used), and only for words that are on the list. They are counted where Learn how I type
+may learn (its switch on; never a password, code, address or secure field) and only while
+this switch is on: with either off the keys count nothing and write nothing, the list is
+what it was, and the hints go by which word was learned last. The typing models are asked about the 1,000 best-ranked words at most, so a long
+list costs a dictation's start no more than a short one.
+
+They are hints only. The keys keep a word in lowercase, so it never rewrites a
+transcript's spelling as a Custom vocabulary term does: a name the hint helped the model
+hear takes whatever capital the model writes, and a name whose spelling matters still
+belongs in Custom vocabulary (hold the word in the strip, Add to vocabulary). Hints are
+best effort and Apple Speech's alone, as Custom vocabulary's are: Parakeet's batch path
+gets none. Delete what Hex learned empties the keys' list and the counts, and with them
+these hints.
+
 ## Word replacements and Hex words files (Settings › Dictation › Custom vocabulary)
 
 While Custom vocabulary is on, its card adds two rows under the list (`HexWordsRows`), and

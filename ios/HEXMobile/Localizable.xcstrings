@@ -4331,6 +4331,26 @@
         }
       }
     },
+    "Keyboard words in dictation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "听写使用键盘学到的词"
+          }
+        }
+      }
+    },
+    "Dictation listens for the words the keyboard learned from you, the ones you use most first" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "听写会留意键盘从你这里学到的词，最常用的优先"
+          }
+        }
+      }
+    },
     "Swipe in all languages" : {
       "localizations" : {
         "zh-Hans" : {

@@ -66,12 +66,18 @@ nonisolated enum DictationCorrections {
         return output
     }
 
-    /// The custom vocabulary terms, then the meant words of learned fixes, without
-    /// duplicates and within Apple's contextual-string limit.
-    static func recognitionHints(vocabulary: [String], corrections: [DictationCorrection]) -> [String] {
+    /// The custom vocabulary terms, then the meant words of learned fixes, then the words the
+    /// keys learned (`KeyboardWordsInDictationSettings`, best first), without duplicates and
+    /// within Apple's contextual-string limit: what you listed yourself is never crowded out
+    /// by what Hex picked up.
+    static func recognitionHints(
+        vocabulary: [String],
+        corrections: [DictationCorrection],
+        keyboardWords: [String] = []
+    ) -> [String] {
         var seen = Set<String>()
         var hints: [String] = []
-        for term in vocabulary + corrections.map(\.meant) {
+        for term in vocabulary + corrections.map(\.meant) + keyboardWords {
             let key = VocabularySpelling.normalizedKey(term)
             guard key.count >= 2, seen.insert(key).inserted else { continue }
             hints.append(term)
