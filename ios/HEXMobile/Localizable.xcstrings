@@ -4351,6 +4351,26 @@
         }
       }
     },
+    "Spanish with vos" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "西班牙语 vos 用法"
+          }
+        }
+      }
+    },
+    "Español types vos and its verbs (tenés, querés, decime) and words from Argentina and Uruguay" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Español 可输入 vos 及其动词变位（tenés、querés、decime）以及阿根廷和乌拉圭的词汇"
+          }
+        }
+      }
+    },
     "Swipe in all languages" : {
       "localizations" : {
         "zh-Hans" : {

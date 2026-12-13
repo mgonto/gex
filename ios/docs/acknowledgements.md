@@ -128,7 +128,8 @@ The app shows these under Settings › Acknowledgements (`HEXMobile/Acknowledgem
   licensed under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0).
   Hex cleaned and sampled the text; the model holds what it learned from it, not the text
   itself. The release's `LICENSES.md` travels with the model.- **RLA-ES:** Spanish words are checked against RLA-ES, the Spanish spelling dictionaries
-  for LibreOffice by Santiago Bosio and contributors (Spain and Mexico), used under the
+  for LibreOffice by Santiago Bosio and contributors (Spain and Mexico, and Argentina for
+  Labs › Spanish with vos), used under the
   [Mozilla Public License 1.1](https://www.mozilla.org/en-US/MPL/1.1/)
   (<https://github.com/sbosio/rla-es>).
 

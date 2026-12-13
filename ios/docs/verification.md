@@ -84,6 +84,27 @@ What the simulator proves and what only a physical iPhone can.
   hinted word is heard, which is the Apple Speech hint's question above and as unmeasured
   there; and the ranking's numbers (three for a new word, 30 days, 500) are reasoned, not
   measured against anyone's typing.
+- **Spanish with vos:** `SpanishWithVosTests` cover the switch (off by default; on, Español
+  is handed `es-vos.hextm` and no other language changes), the model against `es.hextm`
+  word for word (every book word at its cost but the 14 that are vos's alone, 1,536 added,
+  no larger than a model may be, the pairs after "vos"), the list, what the keys type and
+  swipe with each model, which words are words, and that "andate" and "bondi" are not
+  made names. Measured on the typing gate's held-out Spanish (`scripts/typing-gate.py`,
+  `HEX_TYPING_GATE_VOS=1` for the switch; Tatoeba sentences, nearly all written with tú;
+  iPhone 17 simulator, iOS 27.2), switch off against on: noisy word errors 8.23% and 8.28%
+  of 13,301 words, 24 of the 2,000 sentences differing (10 words lost, 3 gained, 9 wrong
+  both ways, 3 sentences split otherwise). The 10 lost are tú's imperative with a pronoun
+  typed without its accent, which the switch leaves as vos's by design ("llevame" where
+  the sentence has "llévame", "quedate" for "quédate"); the 3 gained are the set's few
+  sentences written with vos ("tenés", "querés", "sabés"). Typed right at the key centres,
+  4 sentences differ, all for the better (off, "tenés" became "tenéis" and "olvidá"
+  "olvida"; right words changed 0.16% and 0.12%). Of the 500 accent sentences 4 differ,
+  the same tú imperatives (unambiguous accents 94.86% and 93.78%). Typed in small letters,
+  names keep their capital 68.30% and 67.55% of the time: "Tomás" twice, which typed
+  small with its accent is the vos verb while the switch is on. Both pass the gate.
+  **Requires a physical iPhone:** nothing here was typed by a thumb or by someone who
+  writes with vos; the costs come from books, and whether the forms rank as such a person
+  types them is unmeasured.
 - **Dictation languages:** `SpeechLanguagePickerTests` cover the picking rule
   and `DictationControllerTests` a language change during a dictation, Automatic
   following the keyboard's language, and Spanish never reaching Parakeet. The

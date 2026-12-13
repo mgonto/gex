@@ -11,6 +11,9 @@ nonisolated final class TypingDecoderModel: @unchecked Sendable {
     let byteCount: Int
     /// The language it was built for ("en", "es").
     let language: String
+    /// Its file's name without the extension: the language, or a variant of it ("es-vos",
+    /// Spanish with vos), which brings a word list of its own name (`useOwnWords`).
+    let name: String
     /// Letter codes (1…) by character, each letter's character, and its unaccented letter's code.
     let codes: [Character: UInt8]
     let characters: [Character]
@@ -63,6 +66,7 @@ nonisolated final class TypingDecoderModel: @unchecked Sendable {
         self.base = base
         self.byteCount = size
         self.language = String(decoding: languageBytes, as: UTF8.self)
+        self.name = url.deletingPathExtension().lastPathComponent
         self.codes = codes
         self.characters = characters
         self.baseCodes = baseCodes
@@ -380,7 +384,8 @@ extension TypingDecoder {
 extension TypingDecoderModel {
     /// The model for a language in the keyboard's bundle (`HEXKeyboard/TypingModel/<code>.hextm`,
     /// built by `scripts/build-typing-model.py`), mapped once per process; nil when the build
-    /// has none. The app's keyboard preview finds it inside the embedded keyboard.
+    /// has none. The app's keyboard preview finds it inside the embedded keyboard. A variant is
+    /// asked for by its file's name ("es-vos": `FullKeyboardSettings.typingModel(for:)`).
     @MainActor static func bundled(_ language: String) -> TypingDecoderModel? {
         if let cached = loaded[language] { return cached }
         var url = Bundle.main.url(forResource: language, withExtension: "hextm")

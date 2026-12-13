@@ -413,6 +413,105 @@ Off, Deutsch keeps the dictionary engine exactly as before: no decoder, no word 
 the letter odds or model completions, and no model for a bilingual partner. Off, swipe
 typing never reads German, even with Swipe typing in more languages on.
 
+## Spanish with vos (Settings › Labs › Spanish with vos)
+
+Off by default (`experiments.spanishWithVos`, App Group). Spanish's typing model is built
+from books, and books are written with tú: `es.hextm` has "tienes", "quieres" and "dime",
+and of vos only what the dictionaries let through ("vos", "sos", "vení"). So on the
+Español layout "queres" became "quieres", "decime" "decirme", "contame" "contarme" and
+"dejame" "déjame"; "tenes" kept its missing accent, and a swipe could not write "querés".
+On, Español reads taps and swipes with `HEXKeyboard/TypingModel/es-vos.hextm` instead
+(`FullKeyboardSettings.typingModel(for:)`, the one place the keys ask for a language's
+model, so the decoder, the letter odds, the strip, a bilingual partner, swipe typing and
+Swipe in all languages all take it): every word of `es.hextm`, at the cost it has there
+but for 14 that are vos's alone, and 1,536 more. The file is 3.6 MB more in the keyboard's
+bundle, and the keys map it in place of `es.hextm`, not beside it.
+
+- **Vos's verb forms**, made by rule from the verbs RLA-ES's Spanish dictionary
+  conjugates: the present (380 of them: "tenés", "querés", "podés", "sabés", "hablás"),
+  the imperative (457: "mirá", "andá", "pará", "esperá") and the imperative with pronouns
+  after it (504: "decime", "fijate", "sentate", "contame", "dejalo", "decímelo"). Vos is
+  regular where tú is not, so the rule covers every verb; a form joins when the books
+  have it 40 times.
+- **Words of Argentina and Uruguay** the Spain and Mexico lists lack: the 183 RLA-ES's
+  Argentine dictionary adds that the books have as often as `es.hextm`'s rarest word
+  ("laburo", "quilombo", "pucho", "zapallo", "puntaje", "inscripto") and a short list of
+  everyday ones no dictionary has ("pibe", "bondi", "subte", "finde", "laburar").
+
+Tú stays: nothing is taken out and no tú form costs more, so the switch is for people who
+write with vos and for people who write to them.
+
+What a vos form costs is the builder's main rule (`scripts/build-spanish-vos.py`, which
+says the rest). The books have a vos form about 25 times less often than the tú form it
+stands for ("sabés" 145,518 times since 1980, "sabes" 3,399,180), which says who wrote the
+books, not how often someone who uses vos writes it. So a vos form counts 3.2 nats commoner
+than the books have it, and never commoner than its tú form ("tenés" as "tienes",
+"dejame" as "déjame", "vos" as "tú", "sos" as "eres"). A token the rule spells that is
+something else is left out:
+
+- one whose tú form is not commoner than it in the books ("private" and "create" are
+  English, "presupuestales" an adjective, "Alzate" a surname);
+- one two common words spell with the space missed ("parala" for "para la"), which would
+  stop that slip being split;
+- one that is a noun of `es.hextm`'s without its accent ("petalos" is "pétalos", not
+  "petá" and "los"; "bufalo", "pesame"), which would stop the accent being put back. The
+  noun is told by RLA-ES's dictionary listing it with a plural.
+
+The pairs are counted afresh, so "tenés que" is read as "tienes que" is, and the file is
+the size `es.hextm` is: 321,551 pairs where that has 326,366, the ones that told the
+least having made room. After "vos" the present is vos's: the books that print it
+without its accent or with tú's ("vos tenes", "vos sabes") count as writing "vos tenés"
+and "vos sabés", or the keys would leave "vos tenes" as those books have it.
+
+Beside it, `es-vos.valid` lists every word the rules found, 4,078: the 1,550 in the
+model that are vos's and 2,528 the books have too rarely for it ("pasámelo",
+"tranquilizate", "choripán"). Español has no list of its own words otherwise, so iOS's
+dictionary alone says what a Spanish word is, and it has neither "tenés" nor "decime".
+With the switch on the list's words are words as well (`AutocorrectEngine.useOwnWords`,
+`HexOwnWords.modelIsWords`), added to iOS's dictionary and never in place of it; the
+book words of the model are not, so "tenes", which the model has because old books print
+it, is still no word. A word on the list is one outright, where iOS knows it only with a
+capital: iOS's Spanish takes "Andate" and "Usalo" (a capital may go without its accent)
+and "Bondi" (a beach), 111 of the list's words in all, and the keys would write "Andate"
+for "andate" as they write "Madrid" for "madrid". So with the switch on "tomás" and
+"pará" are the verbs; Tomás takes the capital you type.
+
+What it does on the keys, each checked in `SpanishWithVosTests`:
+
+- "tenes", "queres" and "podes" take their accent as vos ("tenés", "querés", "podés"),
+  and a slip is read as the vos form ("tenws" is "tenés", "decume" "decime").
+- "decime", "contame", "dejame", "mirame", "callate" and "pasame la sal" stay as typed;
+  "decimelo" takes its accent ("decímelo").
+- After "vos", the commonest verbs typed as tú's or without the accent become vos's
+  ("vos sabes" is "vos sabés", "vos tenes que" "vos tenés que"). Alone, "sabes", "tomas"
+  and "mira" stay: they are words, and which one you meant is yours to say (hold the
+  vowel for the accent). "tienes" and "quieres" stay too.
+- "laburar" stays (off, it is "la burra"), and "bondi" and "andate" keep their small
+  letter.
+- A swipe over "tenes", "queres", "podes", "decime", "dejame", "sentate", "laburo" or
+  "pibe" writes the vos word first; over "sabes" it writes "sabes" with "sabés" next in
+  the strip, and "sabés" first after "vos".
+- "manana", "aqui", "petalos" and "Madrid" come out as they do with the switch off.
+
+Limits. Someone who writes with tú and leaves the accents to the keys loses one: "llevame"
+stays, where off it is "llévame" (on the typing gate's held-out Spanish, written with tú,
+that is 10 words of 13,301, and word errors go from 8.23% to 8.28%; see
+[`verification.md`](verification.md)). The counts are books', so vos forms rank by how
+books use them, with dialogue under-counted more than the boost corrects for some verbs. A form that is also a surname
+or a word of another language costs less than it should ("solá", "salvá", "barrete"),
+never less than its infinitive. "After vos" reaches only the verbs the model keeps a
+pair for (nine: "sabés", "tenés", "decís", "estás", "creés", "querés", "podés",
+"pensás", "venís"): "vos hablas" stays as typed. A form with two pronouns too rare for
+the model is a word but is not put back from a slip ("pasamelo" is still read as "pasa
+me lo"). And dictation is not touched: Apple Speech writes what it hears with its own
+Spanish for the dictation language you chose.
+
+Rebuild both files from `ios/` with
+`python scripts/build-spanish-vos.py <workdir> HEXKeyboard/TypingModel/es.hextm HEXKeyboard/TypingModel/es-vos.hextm`
+(`spylls` installed, as for `build-typing-model.py es`; about 50 GB of ngrams streamed,
+cached per file in `<workdir>/vos`, after which a rebuild takes seconds). The words
+`es.hextm` has must come out at their costs there, and the build stops if one does not.
+
 ## Adaptive touch (Settings › Labs › Adaptive touch)
 
 On until turned off

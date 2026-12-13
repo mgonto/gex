@@ -81,7 +81,9 @@ each page's title lined up with its cards' leading edge. An iPhone (compact widt
   **Languages**: Hinglish (Hindi in Latin letters), Greeklish (Greek in Latin letters),
   Korean keyboard (두벌식), Swipe typing in more languages (on until turned off), Swipe in all
   languages (off until turned on; a swipe reads every chosen language that swipes, and the
-  space bar says "Multi" and stops switching between them) and German spatial autocorrect
+  space bar says "Multi" and stops switching between them), Spanish with vos (off until
+  turned on; Español types vos's verb forms and words from Argentina and Uruguay) and German
+  spatial autocorrect
   (greyed, its value kept, unless Autocorrect and Spatial autocorrect are on); **Keyboard
   layout**: Comma and period keys, Punctuation on the period key, Dvorak
   punctuation keys, Quick accents, ABC under the

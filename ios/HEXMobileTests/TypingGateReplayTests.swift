@@ -28,6 +28,8 @@ import XCTest
 /// - `HEX_TYPING_GATE_CONTEXT_MARGIN=7`: `TypingDecoder.Parameters.contextualValidMargin`.
 /// - `HEX_TYPING_GATE_REVERTS=1`: where an item lists each word's `truth`, a word typed right
 ///   that space changed is taken back as people do it: delete, the strip's revert, space.
+/// - `HEX_TYPING_GATE_VOS=1`: Labs › Spanish with vos on: Spanish is typed with `es-vos.hextm`
+///   and its word list, as `FullKeyboardSettings.typingModel(for:)` hands them over.
 /// - `HEX_TYPING_GATE_SMART_CONTEXT=1`: Labs › Smart context autocorrect on, with the typing
 ///   model in the folder `HEX_TYPING_LM_DIR` names. Its answers are worked out on the test's
 ///   own thread, so each is there by the next key (and the decode times include them).
@@ -70,6 +72,7 @@ final class TypingGateReplayTests: XCTestCase {
         var reverts = false
         var pool: Int?
         var smartContext = false
+        var vos = false
 
         init(_ environment: [String: String]) {
             persists = environment["HEX_TYPING_GATE_PERSIST"] == "1"
@@ -83,6 +86,7 @@ final class TypingGateReplayTests: XCTestCase {
             reverts = environment["HEX_TYPING_GATE_REVERTS"] == "1"
             pool = environment["HEX_TYPING_GATE_POOL"].flatMap { Int($0) }
             smartContext = environment["HEX_TYPING_GATE_SMART_CONTEXT"] == "1"
+            vos = environment["HEX_TYPING_GATE_VOS"] == "1"
         }
 
         var keepsAWorld: Bool { persists || adaptive }
@@ -123,10 +127,10 @@ final class TypingGateReplayTests: XCTestCase {
         let language = try XCTUnwrap(KeyboardLanguage(rawValue: code), code)
         let geo = try XCTUnwrap(input.geometry[code], "no geometry for \(code)")
         // A language without a bundled model (Bokmål) types as the keyboard does today: no decoder.
-        let model = TypingDecoderModel.bundled(code)
+        let options = Options(environment)
+        let model = TypingDecoderModel.bundled(options.vos && language == .spanish ? FullKeyboardSettings.spanishVosModel : code)
         let checker = SystemTextChecker()
         checker.warmUp()
-        let options = Options(environment)
         if options.smartContext {
             let installed = try XCTUnwrap(TypingLMModelStore.installed(), "HEX_TYPING_LM_DIR names no typing model")
             let suite = "TypingGateReplayTests-model-\(UUID().uuidString)"

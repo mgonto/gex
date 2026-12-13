@@ -80,10 +80,13 @@ final class SystemTextChecker: TextChecking {
             // A word the books capitalise only part of the time ("tom", 94%: also a word), or any
             // lowercase word when no `.capitals` list is bundled (English's additive `en.valid`),
             // is a name where this language's own dictionary knows it only capitalised.
+            // Not a variant's list ("es-vos"): each of its words is one, where the phone's Spanish
+            // knows "Andate" and "Usalo" (the accent left off a capital) and so would make names
+            // of vos's "andate" and "usalo".
             let checkSystemCapitals = ownWords.capitals == nil
                 ? (word.count >= 2 && !word.contains(where: \.isUppercase))
                 : ownWords.mayBeName(word)
-            guard checkSystemCapitals, speaksOwnLanguage, systemIsSound,
+            guard ownWords.modelIsWords, checkSystemCapitals, speaksOwnLanguage, systemIsSound,
                   let first = word.first else { return true }
             return !(systemKnows(first.uppercased() + word.dropFirst()) && !systemKnows(word))
         }

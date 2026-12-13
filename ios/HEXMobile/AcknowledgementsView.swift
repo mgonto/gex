@@ -266,8 +266,9 @@ struct AcknowledgementsView: View {
             title: "RLA-ES",
             body: """
             Spanish words are checked against RLA-ES, the Spanish spelling dictionaries for \
-            LibreOffice by Santiago Bosio and contributors (Spain and Mexico), used under the \
-            Mozilla Public License 1.1 (github.com/sbosio/rla-es).
+            LibreOffice by Santiago Bosio and contributors (Spain and Mexico, and Argentina for \
+            Labs › Spanish with vos), used under the Mozilla Public License 1.1 \
+            (github.com/sbosio/rla-es).
             """
         ),
     ]

@@ -104,12 +104,12 @@ final class AutocorrectEngine {
     /// of `UITextChecker`'s one-edit guesses, for the language its model was built for. Nil
     /// while off or without a model.
     var decoder: TypingDecoder? {
-        didSet { if oldValue?.model !== decoder?.model { userWordsBuilt = nil; useOwnWords(TypingDecoderModel.bundled(language.rawValue)) } }
+        didSet { if oldValue?.model !== decoder?.model { userWordsBuilt = nil; useOwnWords() } }
     }
     /// The layout language's word list and word pairs (the typing model, whether or not
     /// Spatial autocorrect is on): English chooses between words the same letters spell with
     /// and without an apostrophe by the words around them (`contextChoice`). Nil without one.
-    var contextModel: TypingDecoderModel?
+    var contextModel: TypingDecoderModel? { didSet { if contextModel !== oldValue { useOwnWords() } } }
     /// The letter keys for `decoder`, from the current layout.
     var decoderKeys: TypingDecoder.Keys? {
         didSet { partner?.decoderKeys = decoderKeys }
@@ -376,7 +376,7 @@ final class AutocorrectEngine {
     /// Follows the keyboard layout. `available` is `UITextChecker.availableLanguages`.
     func setLanguage(_ language: KeyboardLanguage, available: [String] = UITextChecker.availableLanguages) {
         self.language = language
-        useOwnWords(TypingDecoderModel.bundled(language.rawValue))
+        useOwnWords()
         scopeLearnedWords()
         layoutLanguage = language
         acceptsAnyLetters = nil

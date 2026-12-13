@@ -112,6 +112,7 @@ struct FullKeyboardSettings {
         static let swipeTyping = "experiments.swipeTyping"
         static let swipeMoreLanguages = "experiments.swipeMoreLanguages"
         static let swipeAllLanguages = "experiments.swipeAllLanguages"
+        static let spanishWithVos = "experiments.spanishWithVos"
         static let swipeDeleteLetterByLetter = "experiments.swipeDeleteLetterByLetter"
         static let twoThumbSelection = "experiments.twoThumbSelection"
         static let trackpadHaptics = "experiments.trackpadHaptics"
@@ -199,14 +200,33 @@ struct FullKeyboardSettings {
     }
 
     /// The typing model the keyboard may read `language`'s taps with: its bundled model, with
-    /// German's only while both Spatial autocorrect and the German experiment are on. English,
+    /// German's only while both Spatial autocorrect and the German experiment are on, and
+    /// Spanish's with vos while Spanish with vos is on (`spanishWithVos`). English,
     /// Spanish and French never wait on the experiment; Canada's and Switzerland's French
     /// (`fr-CA`, `fr-CH`) have no file of their own and keep `UITextChecker`. The keyboard asks this for the word list, the
     /// decoder and a bilingual partner, so one gate keeps a German model out of everything
     /// until it is chosen; `TypingDecoderModel.bundled` still loads any bundled file for tests.
     func typingModel(for language: KeyboardLanguage) -> TypingDecoderModel? {
         if language == .german, !(spatialAutocorrect && germanSpatialAutocorrect) { return nil }
+        if language == .spanish, spanishWithVos, let model = TypingDecoderModel.bundled(Self.spanishVosModel) { return model }
         return TypingDecoderModel.bundled(language.rawValue)
+    }
+
+    /// The Spanish model Spanish with vos reads with (`HEXKeyboard/TypingModel/es-vos.hextm`).
+    static let spanishVosModel = "es-vos"
+
+    /// Settings › Labs › Spanish with vos (off by default): Español reads its taps and swipes
+    /// with `es-vos.hextm` in place of `es.hextm`. That is the same model with the Río de la
+    /// Plata's Spanish added (`scripts/build-spanish-vos.py`): vos's verb forms ("tenés",
+    /// "querés", "mirá", "decime", "sentate"), as common there as tú's are in the books, and the
+    /// words Argentina's dictionary has that Spain's and Mexico's lack ("laburo", "quilombo").
+    /// `es-vos.valid` lists what was added, and with it those are words to autocorrect too
+    /// (`AutocorrectEngine.useOwnWords`): the iPhone's Spanish dictionary knows none of vos's
+    /// forms. Stored as `experiments.spanishWithVos`; a build without the model types as with
+    /// the switch off.
+    var spanishWithVos: Bool {
+        get { defaults?.bool(forKey: Key.spanishWithVos) ?? false }
+        nonmutating set { defaults?.set(newValue, forKey: Key.spanishWithVos) }
     }
 
     /// Whether a swipe reads `language`'s layout: English and Spanish as ever, and with

@@ -126,6 +126,11 @@ nonisolated struct HexOwnWords: Sendable {
     /// `<code>.capitals`, when the keyboard ships one: names and other words the books write with
     /// a capital, with how often they do (50–100).
     var capitals: HexWordList?
+    /// Whether the model's words are words as its list's are. False for a variant's list of
+    /// what it adds to a language with no list of its own ("es-vos"): the list's words join
+    /// the phone's dictionary, and the book words the model shares with the language's own
+    /// model stay what the dictionary says they are, as without the variant.
+    var modelIsWords = true
 
     /// Whether `word` is one, case-folded ("Żółw" is "żółw"; lists are lowercase) and with ’ read
     /// as '; a name typed all lowercase isn't ("paris"), its capitalised form is ("Paris"). The
@@ -137,7 +142,7 @@ nonisolated struct HexOwnWords: Sendable {
         if lower.contains("\u{2019}") { lower = lower.replacingOccurrences(of: "\u{2019}", with: "'") }
         let share = capitals?.value(of: lower)
         if typedLower, lower.count >= 2, let share, share >= Self.nameShare { return false }
-        return model.index(of: lower) != nil || list.contains(lower) || share != nil
+        return (modelIsWords && model.index(of: lower) != nil) || list.contains(lower) || share != nil
     }
 
     /// Whether `word`, typed all lowercase, is one the books capitalise only part of the time
@@ -151,13 +156,28 @@ nonisolated struct HexOwnWords: Sendable {
 
 @MainActor
 extension AutocorrectEngine {
-    /// Gives this language its validity lists independently of the spatial decoder switch.
+    /// Gives this language the words of the model its keys read with: the language's bundled
+    /// one, or the bundled variant of it they were given (Spanish with vos: `es-vos`). A model
+    /// still held from the language before, and one a test made, are passed over.
+    func useOwnWords() {
+        let held = [contextModel, decoder?.model].compactMap { $0 }.first {
+            $0.language == language.rawValue && $0.name != $0.language && $0 === TypingDecoderModel.bundled($0.name)
+        }
+        useOwnWords(held ?? TypingDecoderModel.bundled(language.rawValue))
+    }
+
+    /// Gives this language its validity lists independently of the spatial decoder switch. A
+    /// variant of a language's model ("es-vos") brings the list of its own name: the words it
+    /// adds, which are words here too, on top of the phone's dictionary where the language has
+    /// no list of its own (Spanish).
     func useOwnWords(_ model: TypingDecoderModel?) {
         guard let system = checker as? SystemTextChecker else { return }
         system.ownWords = model.flatMap { model in
-            HexWordList.bundled(model.language).map {
-                HexOwnWords(language: model.language, model: model, list: $0, capitals: HexWordList.bundled(model.language, "capitals"))
+            if let own = HexWordList.bundled(model.language) {
+                return HexOwnWords(language: model.language, model: model, list: own, capitals: HexWordList.bundled(model.language, "capitals"))
             }
+            guard model.name != model.language, let added = HexWordList.bundled(model.name) else { return nil }
+            return HexOwnWords(language: model.language, model: model, list: added, modelIsWords: false)
         }
     }
 

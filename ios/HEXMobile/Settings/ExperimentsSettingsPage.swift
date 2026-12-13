@@ -348,6 +348,14 @@ struct ExperimentsSettingsPage: View {
             SettingsDivider()
 
             SettingsToggleRow(
+                title: String(localized: "Spanish with vos"),
+                detail: String(localized: "Español types vos and its verbs (tenés, querés, decime) and words from Argentina and Uruguay"),
+                isOn: keyboardBinding(\.spanishWithVos)
+            )
+
+            SettingsDivider()
+
+            SettingsToggleRow(
                 title: String(localized: "German spatial autocorrect"),
                 detail: String(localized: "Needs Spatial autocorrect"),
                 isOn: keyboardBinding(\.germanSpatialAutocorrect)

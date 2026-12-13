@@ -479,6 +479,7 @@ enum SettingsSnapshotFixture {
         keyboard.swipeTyping = true
         keyboard.swipeMoreLanguages = on
         keyboard.swipeAllLanguages = on
+        keyboard.spanishWithVos = on
         let emojiUsage = EmojiUsageStore()
         emojiUsage.clear()
         if on {
