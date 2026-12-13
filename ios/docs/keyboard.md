@@ -1741,6 +1741,29 @@ without the space, and turns the fix down for the session. Space keeps the fix. 
 comes back whenever the cursor is at the end of the latest autocorrection again, revisions
 ("well see" to "we'll see") and joins included. Text replacements offer none, as on Apple's.
 
+### Pull down to undo autocorrect (Settings › Labs › Typing, off by default)
+
+After space changes "teh " to "the ", pull down from the suggestion strip about one key
+height and lift: Hex puts "teh " back, space included, and typing goes on from there. It is
+the strip's revert in one move, without deleting the space first, and it does what the
+revert does: the fix is turned down for the session. With the revert already showing
+(delete took the space), a pull is a tap on it. The idea and the gesture come from
+[Jex](https://github.com/joelhooks/jex), another fork of this keyboard.
+
+It works the same in every keyboard language, and for every correction the revert covers: a
+Spanish "tambien " made "también " comes back as typed.
+
+- A pull starts on the strip, travels at least 40 pt down, and at least twice as far down as
+  sideways the whole way (`StripPullUndo`). Taps and holds on the words keep their touches,
+  and letter swipes and the space bar's cursor start on the keys, so none of them change.
+- Nothing happens with a selection, during a swipe, in a field that takes text as typed, or
+  once the field's text is no longer what the keyboard left there (the text is read before
+  it is touched). Nor while the strip shows something other than words: undo for a
+  dictation, Paste or a clipboard chip, the Full Access hint, a notice or a status line.
+- A pull that undoes something gives the key's click and tick; one that does not is silent.
+- Stored as `experiments.pullDownToUndoAutocorrect` in the App Group; without Full Access
+  the keyboard reads it as off, and off, the strip's recognizer is disabled.
+
 ## Key clicks
 
 Every key of the full keyboard (delete, shift, 123 and return included, and

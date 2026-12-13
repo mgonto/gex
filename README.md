@@ -35,6 +35,13 @@ iPhone keyboard (`ios/`). It follows upstream's `dev` and adds:
   learned starts near the top and stays only if you keep using it), and never
   a token nobody says ("jajaja", "tmb", "holaaa"). See
   [`ios/docs/dictation.md`](ios/docs/dictation.md#keyboard-words-in-dictation-settings--labs--keyboard-words-in-dictation).
+- **Pull down to undo autocorrect** (Settings › Labs, off by default). When
+  space changes a word you meant, pull down from the suggestion bar and lift:
+  what you typed comes back, space included, and you keep typing. It is one
+  move instead of delete, tap the undo, space, and it works in every keyboard
+  language ("tambien " made "también " comes back as typed). From
+  [Jex](https://github.com/joelhooks/jex), another fork of this keyboard. See
+  [`ios/docs/keyboard.md`](ios/docs/keyboard.md#pull-down-to-undo-autocorrect-settings--labs--typing-off-by-default).
 
 Swipe in all languages is also on a branch of its own on top of upstream's
 `dev`: `labs-swipe-all-languages`.

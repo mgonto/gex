@@ -134,6 +134,7 @@ struct FullKeyboardSettings {
         static let quickAccents = "experiments.quickAccents"
         static let emojiShortcodes = "experiments.emojiShortcodes"
         static let smartContextAutocorrect = "experiments.smartContextAutocorrect"
+        static let pullDownToUndoAutocorrect = "experiments.pullDownToUndoAutocorrect"
     }
 
     private let defaults: UserDefaults?
@@ -557,6 +558,16 @@ struct FullKeyboardSettings {
     var smartContextAutocorrect: Bool {
         get { defaults?.object(forKey: Key.smartContextAutocorrect) as? Bool ?? true }
         nonmutating set { defaults?.set(newValue, forKey: Key.smartContextAutocorrect) }
+    }
+
+    /// Settings › Labs › Pull down to undo autocorrect: a pull down from the suggestion strip
+    /// right after the space that corrected a word puts back what was typed and keeps the
+    /// space; with the strip's revert showing it is a tap on the revert (`StripPullUndo`,
+    /// `undoCorrectionFromPull`). Off by default, like every experiment; off, the strip's pull
+    /// recognizer never begins. Stored as `experiments.pullDownToUndoAutocorrect`.
+    var pullDownToUndoAutocorrect: Bool {
+        get { defaults?.object(forKey: Key.pullDownToUndoAutocorrect) as? Bool ?? false }
+        nonmutating set { defaults?.set(newValue, forKey: Key.pullDownToUndoAutocorrect) }
     }
 
     /// Settings › Keyboard › Auto-start: when the dictation bar starts dictating by itself.

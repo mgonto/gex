@@ -221,6 +221,10 @@ final class FullKeyboardView: UIView {
             self.engine.acceptSuggestion(suggestion)
         }
         stripView.onHoldSuggestion = { [weak self] suggestion in self?.offerVocabulary(suggestion) }
+        stripView.onPullUndo = { [weak self] in
+            guard let self, self.engine.undoCorrectionFromPull() else { return }
+            self.keyFeedback()
+        }
         stripView.onUndoDictation = { [weak self] in self?.undoDictation() }
         stripView.onPaste = { [weak self] in self?.pasteFromClipboard() }
         stripView.onHoldPaste = { [weak self] in self?.openClipboardPanelFromHold() }
@@ -342,6 +346,7 @@ final class FullKeyboardView: UIView {
             usesCoreHapticsKeyTicks = initialSettings.coreHapticsKeyTicks
             engine.deletesSwipedWordsLetterByLetter = initialSettings.deletesSwipedWordsLetterByLetter
             engine.quickAccentsEnabled = initialSettings.quickAccents
+            stripView.pullUndoEnabled = initialSettings.pullDownToUndoAutocorrect
             engine.periodPunctuation = initialSettings.periodPunctuation
             engine.holdSpaceDictates = initialSettings.holdSpaceDictates
             syncEmojiShortcodes()

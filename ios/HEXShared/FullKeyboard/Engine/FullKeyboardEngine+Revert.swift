@@ -37,6 +37,29 @@ extension FullKeyboardEngine {
         return suggestions
     }
 
+    /// Settings › Labs › Pull down to undo autocorrect: a pull down from the strip, right after
+    /// the space that corrected a word ("teh " to "the ") or once delete has brought the strip's
+    /// revert up. Right after the space it puts back what was typed and keeps the space; with
+    /// the revert showing it is a tap on the revert. Whether anything was undone. Nothing is,
+    /// in a field that takes text as typed (where nothing was corrected either), during a
+    /// swipe, with a selection, or once the field's text is no longer what the keyboard last
+    /// left there: the host's text is read before it is touched.
+    @discardableResult
+    func undoCorrectionFromPull() -> Bool {
+        guard field.takesWords, target.autocorrectionType != .no, target.isSecureTextEntry != true,
+              !isSwiping, (target.selectedText ?? "").isEmpty,
+              let before = textBefore, before == typingContext else { return false }
+        if let revert = suggestions.first, revert.kind == .revert {
+            acceptSuggestion(revert)
+            return typingContext != before
+        }
+        guard !spacePending, before.last == " ", activeRetroactiveUndo == nil else { return false }
+        let anchor = String(before.dropLast())
+        guard let correction = autocorrect.revertibleCorrection(before: anchor) else { return false }
+        restore(correction, before: anchor, ending: " ")
+        return true
+    }
+
     /// The strip's revert: what you typed back in place of the latest autocorrection, without
     /// the space or mark delete took, as Apple's bubble puts it back; space then keeps it.
     /// For a live retroactive `t-1` repair, restores `w_{t-1}` while keeping `w_t` intact.
@@ -48,6 +71,12 @@ extension FullKeyboardEngine {
         guard let correction = autocorrect.revertibleCorrection(before: before) else {
             return refreshSuggestions()
         }
+        restore(correction, before: before, ending: "")
+    }
+
+    /// Puts `correction` back as typed where `before` ends in it, followed by `ending`: nothing
+    /// for the strip's revert (delete already took the space), the space for a pull.
+    private func restore(_ correction: AutocorrectEngine.AppliedCorrection, before: String?, ending: String) {
         retroactiveRepair.clearTransient()
         autocorrect.forgetCorrection()
         typingLog?.edit("autocorrect_undo", [
@@ -56,13 +85,13 @@ extension FullKeyboardEngine {
             TypingLogField("src", .string("strip")),
         ])
         let prefix = before.map { String($0.dropLast(correction.corrected.count)) }
-        let rendered = smartened(correction.original, after: .some(prefix?.last))
+        let rendered = smartened(correction.original, after: .some(prefix?.last)) + ending
         rememberTypingContext(before: prefix, inserted: rendered)
         tokenTaps.removeAll()
         finishedWord = nil
         adaptiveLearning?.undone(original: correction.original)
         withOwnEdit {
-            for _ in 0..<correction.corrected.count {
+            for _ in 0..<(correction.corrected.count + ending.count) {
                 target.deleteBackward()
             }
             target.insertText(rendered)
