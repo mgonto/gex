@@ -35,15 +35,9 @@ iPhone keyboard (`ios/`). It follows upstream's `dev` and adds:
   learned starts near the top and stays only if you keep using it), and never
   a token nobody says ("jajaja", "tmb", "holaaa"). See
   [`ios/docs/dictation.md`](ios/docs/dictation.md#keyboard-words-in-dictation-settings--labs--keyboard-words-in-dictation).
-- **A delete key that answers.** A press that lands on the edge of the letter
-  beside or above delete and slides onto delete now deletes, and repeats while
-  held. Before, it typed the letter, or drew a swipe that typed nothing.
-- **Two test fixes**: a stalled speech download is recorded as the stall, not
-  as a cancel, and the its/it's learning test reads its fixes from a journal.
 
-The fix and the feature are also on their own branches, each on top of
-upstream's `dev`: `fix-delete-slide-and-flaky-tests` and
-`labs-swipe-all-languages`.
+Swipe in all languages is also on a branch of its own on top of upstream's
+`dev`: `labs-swipe-all-languages`.
 
 To run it on your own iPhone, sign it with your own Apple team:
 `ios/scripts/personal-signing.py <TEAM_ID> <bundle prefix>`, then
