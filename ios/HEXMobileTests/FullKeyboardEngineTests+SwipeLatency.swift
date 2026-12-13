@@ -6,7 +6,7 @@ import XCTest
 extension FullKeyboardEngineTests {
     /// What a swipe costs at the key plane with the keys' own language alone, and with one and
     /// two more read beside it (Settings › Labs › Swipe in all languages reads the path once
-    /// per language). Prints `GEX-BENCH-SWIPE`, one line per number of languages: the whole
+    /// per language). Prints `GONTEX-BENCH-SWIPE`, one line per number of languages: the whole
     /// gesture and the lift that decodes it, in milliseconds, how many of the words its
     /// languages have came out right, and a checksum of everything typed, so two builds are
     /// compared for speed only once they type the same words. Half the words are Spanish, so
@@ -57,7 +57,7 @@ extension FullKeyboardEngineTests {
             let known = Set(others.isEmpty ? english : words)
             let right = zip(typed, words).filter { known.contains($0.1) && $0.0.lowercased() == $0.1 }.count
             print(String(
-                format: "GEX-BENCH-SWIPE languages=%d swipes=%d right=%d/%d gesture_p50_ms=%.3f gesture_p95_ms=%.3f lift_p50_ms=%.3f lift_p95_ms=%.3f checksum=%016llx",
+                format: "GONTEX-BENCH-SWIPE languages=%d swipes=%d right=%d/%d gesture_p50_ms=%.3f gesture_p95_ms=%.3f lift_p50_ms=%.3f lift_p95_ms=%.3f checksum=%016llx",
                 others.count + 1, gesture.count, right, known.count,
                 percentile(gesture, 0.5), percentile(gesture, 0.95), percentile(lift, 0.5), percentile(lift, 0.95), checksum
             ))

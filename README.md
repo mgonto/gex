@@ -5,9 +5,9 @@
 Hex is local voice dictation for Mac, Windows and Linux. Hold a key, speak, and
 it pastes.
 
-## This fork (Gex)
+## This fork (Gontex)
 
-Gex is a fork of [Hex](https://github.com/anomalyco/hex) that changes the
+Gontex is a fork of [Hex](https://github.com/anomalyco/hex) that changes the
 iPhone keyboard (`ios/`). It follows upstream's `dev` and adds:
 
 - **Swipe in all languages** (Settings › Labs, off by default). With two or

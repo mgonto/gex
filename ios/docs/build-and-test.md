@@ -54,13 +54,13 @@ TEST_RUNNER_SWIFT_DETERMINISTIC_HASHING=1 \
 
 - `HEX-BENCH-TAP` times the space tap that commits a word.
 - `HEX-PR2-SWIPE` times one swipe at the English decoder.
-- `GEX-BENCH-SWIPE` times a swipe at the key plane, the whole gesture and the lift that
+- `GONTEX-BENCH-SWIPE` times a swipe at the key plane, the whole gesture and the lift that
   decodes it, with the keys' own language alone and with one and two more beside it (Labs ›
   Swipe in all languages reads the path once per language, so the cost grows with them).
 
 To compare two revisions, run each three times, taking turns, and compare the medians of
 the p50s and of the p95s. Look first at what was typed: the top-1, top-3, retype and clean
-counts, and `GEX-BENCH-SWIPE`'s checksum, must be the same on both, or the timings compare
+counts, and `GONTEX-BENCH-SWIPE`'s checksum, must be the same on both, or the timings compare
 different work. These are a Mac's simulator's numbers for the software alone; a phone is
 slower, and a screen's refresh and a touch's own delay are not in them. The method is
 [Jex](https://github.com/joelhooks/jex)'s.
