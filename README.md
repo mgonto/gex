@@ -5,6 +5,34 @@
 Hex is local voice dictation for Mac, Windows and Linux. Hold a key, speak, and
 it pastes.
 
+## This fork (Gex)
+
+Gex is a fork of [Hex](https://github.com/anomalyco/hex) that changes the
+iPhone keyboard (`ios/`). It follows upstream's `dev` and adds:
+
+- **Swipe in all languages** (Settings › Labs, off by default). With two or
+  more keyboard languages that swipe, for example English and Español, one
+  keyboard reads a swipe in all of them: "hola", "thanks" and "gracias" swipe
+  one after another with no switching. The space bar says "Multi" instead of
+  naming a language; a language that cannot join (another script, or no swipe
+  model) keeps its own stop on the space bar. French and Polish join once
+  Labs › Swipe typing in more languages is on. See
+  [`ios/docs/keyboard.md`](ios/docs/keyboard.md#swipe-typing-settings--keyboard--swipe-typing).
+- **A delete key that answers.** A press that lands on the edge of the letter
+  beside or above delete and slides onto delete now deletes, and repeats while
+  held. Before, it typed the letter, or drew a swipe that typed nothing.
+- **Two test fixes**: a stalled speech download is recorded as the stall, not
+  as a cancel, and the its/it's learning test reads its fixes from a journal.
+
+The fix and the feature are also on their own branches, each on top of
+upstream's `dev`: `fix-delete-slide-and-flaky-tests` and
+`labs-swipe-all-languages`.
+
+To run it on your own iPhone, sign it with your own Apple team:
+`ios/scripts/personal-signing.py <TEAM_ID> <bundle prefix>`, then
+`xcodegen generate` in `ios/`. See "A fork on your own iPhone" in
+[`ios/docs/build-and-test.md`](ios/docs/build-and-test.md).
+
 ## How it works
 
 - hold the shortcut, speak, then let go
