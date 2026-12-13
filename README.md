@@ -48,8 +48,9 @@ iPhone keyboard (`ios/`). It follows upstream's `dev` and adds:
   service; today it is ElevenLabs Scribe v3. The service is told to expect
   your dictation language and your other keyboard languages, so English and
   Español can be spoken in one dictation, and it gets the same word hints the
-  iPhone's model gets. The words shown while the keyboard records come from
-  the service's streaming model. Whenever the service can't be reached, the
+  iPhone's model gets. With Clean up what I say on, it leaves out filler
+  words as well. The words shown while the keyboard records come from the
+  service's streaming model. Whenever the service can't be reached, the
   iPhone transcribes the recording itself. Until the switch is on and a key is
   saved, no audio leaves the iPhone. See
   [`ios/docs/dictation.md`](ios/docs/dictation.md#remote-transcription-settings--labs--remote-transcription).
