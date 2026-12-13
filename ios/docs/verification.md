@@ -93,7 +93,10 @@ What the simulator proves and what only a physical iPhone can.
   refused key, no connection, a timeout, an error, an unreadable recording), the deadline,
   a cancelled dictation, the languages and their order, the transcript's language read
   from its words, the live session's address, its audio message and its messages turned
-  into settled and tentative words, and Labs' line. With a key passed
+  into settled and tentative words, the quotation marks taken off words of another
+  language and kept round a word of the sentence's own, speech and titles (the Spanish and
+  English sentences there are ones the service wrote, and the words are looked up in the
+  keyboard's own lists), what happens with no lists, and Labs' line. With a key passed
   ([`build-and-test.md`](build-and-test.md)) two more send the bundled two-second
   recording to the real service, as an upload and through the streaming model.
   Measured against the service on 2026-12-13 with recordings of a Mac's own voices
@@ -110,8 +113,22 @@ What the simulator proves and what only a physical iPhone can.
   - "a las diez" and "at ten" came back as "10:00".
   - A Spanish sentence with English words in it ("standup", "deploy", "release") came back
     with straight quotes around each English word, with every combination of languages
-    and with `no_verbatim`. Hex leaves them as the service wrote them; whether a person's
-    speech gets them is unmeasured.
+    and with `no_verbatim`; three more such sentences did too, two-word terms included
+    (`"pull request"`, `"feature flag"`), and so did the streaming model's partials. With
+    the three words sent as `keyterms` the same recording came back with no quotes. Names
+    ("Slack", "GitHub") and an English word opening a sentence ("Deploy mañana") had none,
+    nor did Spanish words in two English sentences ("asado", "siesta", "jefe").
+  - The same marks came back where they belong: `Ella me dijo: "No voy a ir", y se fue.`,
+    `He said, "I'm done," and walked out.`, `la película "El secreto de sus ojos"`,
+    `leí "Rayuela"`, and round a word talked about and a nickname (`La palabra "che"`,
+    `Le dicen "el flaco"`). `BorrowedWordQuotes` takes them off the first group and leaves
+    all of these. The user's own dictations got the marks as well (reported 2026-12-13);
+    the rule is unmeasured on a person's speech.
+  - What the rule costs (`GONTEX-BENCH-QUOTES`, a debug build in the iPhone 17 simulator
+    on an Apple silicon Mac, Spanish and English): 0.23 ms for a sentence with five quoted
+    words, 8.7 ms for forty such sentences in one transcript, 3 µs for a transcript with no
+    quotation marks, and 4.9 ms once a process to map a language's files. The upload it
+    follows took 0.7 to 1.5 s.
   - The streaming model's session started 0.3 s after the socket opened, each
     `partial_transcript` held all the words since the last pause, and a 2.5 s pause
     between a Spanish and an English sentence gave a `committed_transcript` for the first

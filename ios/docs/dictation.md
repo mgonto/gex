@@ -771,6 +771,33 @@ sent, whatever was spoken, so Hex reads the language from the words
 languages sent; when it isn't sure, the dictation's own). That language is what the
 pipeline formats in, as `lastTranscriptLanguage` is for the iPhone's engines.
 
+**Quotation marks round words of another language.** Scribe writes a word it hears in
+another language than the sentence's between quotation marks (`Te mando el "link" del
+"meeting"`), in the upload's transcript and in the live words, whichever languages it was
+told to expect, and no parameter turns it off. Hex takes those off and leaves the rest
+(`BorrowedWordQuotes`):
+
+- A pair of marks is looked at only when it holds one to three plain words starting in
+  lower case. What someone said (`Ella me dijo: "No voy a ir"`) and titles (`leí "Rayuela"`)
+  start with a capital or hold punctuation, so they are never touched.
+- Then the words decide. The marks go when one of the words is no word of the sentence's
+  language, or is one there and plainly more usual in another of the languages dictated in
+  ("software", "show" in a Spanish sentence). A word of the sentence's own language keeps
+  its marks, so a word quoted to talk about it does (`la palabra "che"`, `le dicen "el
+  flaco"`).
+- A sentence's language is the one most of its other words are more usual in; with nothing
+  to go by, the dictation's own. Each sentence is read by itself, so a dictation that
+  changes language half-way is right in both halves.
+
+Which words are whose comes from the keyboard's own files for the languages sent
+(`BundledLanguageWords`): each language's typing models (`es.hextm`, and `es-vos.hextm`
+with its Río de la Plata words) and word lists (`en.valid`), the same mapped files the
+keys read, found by the app inside the embedded keyboard. A lookup is a bisection, and a
+transcript with no quotation marks is returned as it came without one. For a language the
+keyboard ships no model for there is nothing to look up, and every such short lower-case
+pair loses its marks. A word that went up as a keyterm came back without marks in the
+first place.
+
 **Live words.** While the keyboard records with Live words on, the words come from the
 service's streaming model instead of Apple's recogniser or Parakeet
 (`ElevenLabsLiveTranscriber`: a WebSocket to `/v1/speech-to-text/realtime` with

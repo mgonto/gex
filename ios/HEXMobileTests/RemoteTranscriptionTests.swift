@@ -243,6 +243,124 @@ final class RemoteTranscriptionTests: XCTestCase {
         XCTAssertTrue(body.contains("filename=\"a.wav\""))
     }
 
+    /// Every Spanish and English sentence here is one the service wrote for a recording of
+    /// it, and the words are looked up in the keyboard's own lists, as on the iPhone.
+    func testQuotesRoundWordsOfAnotherLanguageAreTakenOff() throws {
+        let clean = { BorrowedWordQuotes.removed(from: $0, languages: ["es-AR", "en-US"]) }
+        XCTAssertEqual(
+            clean(#"Te mando el "link" del "meeting" por "mail" y después hacemos un "call" para ver el "roadmap"."#),
+            "Te mando el link del meeting por mail y después hacemos un call para ver el roadmap."
+        )
+        XCTAssertEqual(
+            clean(#"Te escribo por Slack y después subimos el "pull request" a GitHub para el "code review"."#),
+            "Te escribo por Slack y después subimos el pull request a GitHub para el code review."
+        )
+        XCTAssertEqual(
+            clean(#"Deploy mañana a la mañana. El "feature flag" queda apagado, así que no hay "breaking changes"."#),
+            "Deploy mañana a la mañana. El feature flag queda apagado, así que no hay breaking changes."
+        )
+        // A word both languages have goes by where it is more usual.
+        XCTAssertEqual(clean(#"Instalé el "software" y miramos el "show"."#), "Instalé el software y miramos el show.")
+        // Typographic marks are the same marks.
+        XCTAssertEqual(clean("Hacemos el «deploy» y el “release” mañana."), "Hacemos el deploy y el release mañana.")
+        // The other way round: Spanish words in an English sentence.
+        XCTAssertEqual(
+            clean(#"Tomorrow we are having an "asado" with the "jefe" at his house."#),
+            "Tomorrow we are having an asado with the jefe at his house."
+        )
+        // Each sentence is read in its own language.
+        XCTAssertEqual(
+            clean(#"Mañana hacemos el "deploy". Then we can talk about the word "deploy" with the "jefe"."#),
+            #"Mañana hacemos el deploy. Then we can talk about the word "deploy" with the jefe."#
+        )
+
+        // A word of the sentence's own language quoted to talk about it keeps its marks, and
+        // so do what someone said and what something is called.
+        for kept in [
+            #"La palabra "che" se usa mucho en Argentina. Le dicen "el flaco"."#,
+            #"The word "serendipity" is my favorite."#,
+            #"Ella me dijo: "No voy a ir", y se fue."#,
+            #"He said, "I'm done," and walked out. Then she asked, "Are you coming?""#,
+            #"Ayer vi la película "El secreto de sus ojos" y me encantó. Después leí "Rayuela"."#,
+            #"Me dijo: "See you tomorrow" y se fue."#,
+            #"Dijo: "Hola" y "Chau"."#,
+            "Sin comillas, nada cambia.",
+            "",
+        ] {
+            XCTAssertEqual(clean(kept), kept)
+        }
+        // A mark with no partner stays: the live words stop mid-sentence.
+        XCTAssertEqual(clean(#"Después hacemos un "call" para ver el "road"#), #"Después hacemos un call para ver el "road"#)
+
+        // With nothing round it to read, a quoted word is taken as the dictation's own language.
+        XCTAssertEqual(clean(#""deploy""#), "deploy")
+        XCTAssertEqual(clean(#""che""#), #""che""#)
+        XCTAssertEqual(BorrowedWordQuotes.removed(from: #""che""#, languages: ["en-US", "es-AR"]), "che")
+    }
+
+    /// Where the iPhone has no words for the languages, every short lower-case pair goes.
+    func testWithoutWordListsShortQuotedWordsLoseTheirMarks() {
+        let none = LanguageWords(has: { _ in false }, cost: { _, _ in nil })
+        let clean = { BorrowedWordQuotes.removed(from: $0, languages: ["es", "en"], words: none) }
+        XCTAssertEqual(clean(#"Te mando el "link" y la palabra "che"."#), "Te mando el link y la palabra che.")
+        XCTAssertEqual(clean(#"Le dicen "el flaco de la esquina"."#), #"Le dicen "el flaco de la esquina"."#)
+        XCTAssertEqual(clean(#"Ella me dijo: "No voy a ir", y se fue."#), #"Ella me dijo: "No voy a ir", y se fue."#)
+        // A language the keyboard has no model for is such a case.
+        XCTAssertEqual(
+            BorrowedWordQuotes.removed(from: #"el "link""#, languages: ["xx"]), "el link"
+        )
+    }
+
+    /// Both of the service's transcripts go through it, and it costs a dictation nothing
+    /// it would notice: the first call maps the lists, the rest bisect them.
+    func testBothTranscriptsLoseTheMarksAndFast() async throws {
+        settings.isEnabled = true
+        try settings.saveKey("key-1")
+        let service = Service()
+        let answer = try JSONSerialization.data(
+            withJSONObject: ["text": #"Mañana tengo el "standup" con el equipo y la palabra "che"."#]
+        )
+        service.answer = .success((200, String(decoding: answer, as: UTF8.self)))
+        let heard = try await RemoteTranscription.attempt(
+            recording, hints: [], audioSeconds: 1, languages: self.spanishFirst, settings: settings,
+            transport: service.transport
+        )
+        XCTAssertEqual(heard?.text, #"Mañana tengo el standup con el equipo y la palabra "che"."#)
+
+        let live = ElevenLabsScribeLive.transcript(
+            committed: [#"Te mando el "link"."#], partial: #"Después hacemos un "call" para ver el "roadmap""#,
+            languages: ["es", "en"]
+        )
+        XCTAssertEqual(
+            [live.settled, live.tentative].filter { !$0.isEmpty }.joined(separator: " "),
+            "Te mando el link. Después hacemos un call para ver el roadmap"
+        )
+
+        let sentence = #"Te mando el "link" del "meeting" por "mail" y después hacemos un "call" para ver el "roadmap"."#
+        let long = Array(repeating: sentence, count: 40).joined(separator: " ")
+        let clock = ContinuousClock()
+        let one = clock.measure {
+            for _ in 0..<200 { _ = BorrowedWordQuotes.removed(from: sentence, languages: ["es", "en"]) }
+        }
+        let big = clock.measure {
+            for _ in 0..<20 { _ = BorrowedWordQuotes.removed(from: long, languages: ["es", "en"]) }
+        }
+        let plain = clock.measure {
+            for _ in 0..<200 { _ = BorrowedWordQuotes.removed(from: "Te mando el link del meeting.", languages: ["es", "en"]) }
+        }
+        // A language nothing here has asked for yet: what mapping its files costs, once.
+        let load = clock.measure { _ = BundledLanguageWords.lists(for: "pt") }
+        let micro = { (duration: Duration, runs: Int) in
+            Double(duration.components.attoseconds) / 1e12 / Double(runs) + Double(duration.components.seconds) * 1e6 / Double(runs)
+        }
+        print(String(
+            format: "GONTEX-BENCH-QUOTES sentence %.0f us, 40 sentences %.0f us, no quotes %.2f us, first use of a language %.0f us",
+            micro(one, 200), micro(big, 20), micro(plain, 200), micro(load, 1)
+        ))
+        // A hundred times what it measures, so only a real regression trips it.
+        XCTAssertLessThan(micro(one, 200), 20_000)
+    }
+
     func testTheAnswerIsItsTextOrAFailure() throws {
         XCTAssertEqual(try ElevenLabsScribe.text(status: 200, body: Data(#"{"language_code":"eng","text":" Hello there. ","words":[]}"#.utf8)), "Hello there.")
         XCTAssertThrowsError(try ElevenLabsScribe.text(status: 401, body: Data(#"{"detail":{"status":"invalid_api_key"}}"#.utf8))) {

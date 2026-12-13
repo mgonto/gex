@@ -9,6 +9,8 @@ import Foundation
 ///   always sent as `language_code`.
 /// - The answer's `language_code` repeats the one sent, whatever was spoken, so the language
 ///   of the transcript is read from its words (`RemoteTranscriptionLanguages.identifier(of:)`).
+/// - A word in another language than the sentence's comes back between quotation marks, and
+///   no parameter turns that off, so the caller takes them off (`BorrowedWordQuotes`).
 nonisolated enum ElevenLabsScribe {
     static let endpoint = URL(string: "https://api.elevenlabs.io/v1/speech-to-text")!
     static let model = "scribe_v3"

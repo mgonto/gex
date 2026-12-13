@@ -77,10 +77,15 @@ nonisolated enum ElevenLabsScribeLive {
 
     /// The stretches the service settled and the one it is still hearing as the words on
     /// screen: a settled stretch stays, and the open one's last words show as the tentative
-    /// tail, since the next message may change them.
-    static func transcript(committed: [String], partial: String) -> LiveTranscript {
-        let open = ParakeetLiveWords.transcript(partial)
-        let settled = (committed + [open.settled])
+    /// tail, since the next message may change them. The quotation marks the service puts
+    /// round words of another language are taken off, as they are from the upload's
+    /// transcript (`BorrowedWordQuotes`; `languages` as the session was opened with).
+    static func transcript(
+        committed: [String], partial: String, languages: [String] = [], words: LanguageWords = .bundled
+    ) -> LiveTranscript {
+        let clean = { BorrowedWordQuotes.removed(from: $0, languages: languages, words: words) }
+        let open = ParakeetLiveWords.transcript(clean(partial))
+        let settled = (committed.map(clean) + [open.settled])
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .joined(separator: " ")
@@ -101,6 +106,7 @@ final class ElevenLabsLiveTranscriber: LiveTranscriptSource {
 
     private let resampler: StreamingAudioResampler
     private let socket: URLSessionWebSocketTask
+    private let languages: [String]
     private let log: (String) -> Void
     /// 16 kHz audio not sent yet: everything before the session starts, then less than a piece.
     private var pending = Data()
@@ -129,6 +135,7 @@ final class ElevenLabsLiveTranscriber: LiveTranscriptSource {
                   outputSampleRate: Double(ElevenLabsScribeLive.sampleRate)
               ) else { return nil }
         self.resampler = resampler
+        self.languages = languages
         self.log = log
         socket = session.webSocketTask(with: request)
         socket.resume()
@@ -210,11 +217,11 @@ final class ElevenLabsLiveTranscriber: LiveTranscriptSource {
             sendPending()
         case .partial(let text):
             messages += 1
-            onUpdate?(ElevenLabsScribeLive.transcript(committed: committed, partial: text))
+            onUpdate?(ElevenLabsScribeLive.transcript(committed: committed, partial: text, languages: languages))
         case .committed(let text):
             messages += 1
             committed.append(text)
-            onUpdate?(ElevenLabsScribeLive.transcript(committed: committed, partial: ""))
+            onUpdate?(ElevenLabsScribeLive.transcript(committed: committed, partial: "", languages: languages))
         case .failed(let type):
             fail("service said \(type)")
         case .other:

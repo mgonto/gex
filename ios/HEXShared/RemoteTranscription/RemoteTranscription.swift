@@ -131,7 +131,8 @@ nonisolated enum RemoteTranscription {
             let (body, response) = try await withDeadline(deadline(audioSeconds: audioSeconds)) {
                 try await send(request)
             }
-            text = try ElevenLabsScribe.text(status: (response as? HTTPURLResponse)?.statusCode ?? 0, body: body)
+            let written = try ElevenLabsScribe.text(status: (response as? HTTPURLResponse)?.statusCode ?? 0, body: body)
+            text = BorrowedWordQuotes.removed(from: written, languages: languages.codes)
         }
         guard !text.isEmpty else { throw Failure.noWords }
         return Heard(
