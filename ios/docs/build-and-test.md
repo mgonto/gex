@@ -36,6 +36,35 @@ compiles it, loads it and asks it a word boundary and a clause. `scripts/typing-
 replay types with the switch on when `TEST_RUNNER_HEX_TYPING_GATE_SMART_CONTEXT=1` is set
 beside `HEX_TYPING_LM_DIR`.
 
+### Measuring keyboard latency
+
+Three tests print what the keyboard's own work costs, in milliseconds. Build them optimised
+and run them alone, on one simulator, with nothing else building:
+
+```sh
+xcodegen generate
+TEST_RUNNER_SWIFT_DETERMINISTIC_HASHING=1 \
+  xcodebuild test -project HEXMobile.xcodeproj -scheme HEXMobile \
+  -destination "id=<SIM_UDID>" -parallel-testing-enabled NO \
+  CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O \
+  -only-testing:HEXMobileTests/AutocorrectBenchmarkTests \
+  -only-testing:HEXMobileTests/SwipeBenchmarkTests \
+  -only-testing:HEXMobileTests/FullKeyboardEngineTests/testSwipeLatencyWithOneTwoAndThreeLanguages
+```
+
+- `HEX-BENCH-TAP` times the space tap that commits a word.
+- `HEX-PR2-SWIPE` times one swipe at the English decoder.
+- `GEX-BENCH-SWIPE` times a swipe at the key plane, the whole gesture and the lift that
+  decodes it, with the keys' own language alone and with one and two more beside it (Labs ›
+  Swipe in all languages reads the path once per language, so the cost grows with them).
+
+To compare two revisions, run each three times, taking turns, and compare the medians of
+the p50s and of the p95s. Look first at what was typed: the top-1, top-3, retype and clean
+counts, and `GEX-BENCH-SWIPE`'s checksum, must be the same on both, or the timings compare
+different work. These are a Mac's simulator's numbers for the software alone; a phone is
+slower, and a screen's refresh and a touch's own delay are not in them. The method is
+[Jex](https://github.com/joelhooks/jex)'s.
+
 ### Replaying real typing
 
 `TypingReplayTests` runs converted swipe or tap recordings through the live key plane,
