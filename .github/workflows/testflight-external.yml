@@ -1,0 +1,378 @@
+name: TestFlight external
+
+# The fork's own iPhone release (docs/testflight-fork.md). A push to dev that changes what the
+# iPhone app is built from archives it on a GitHub-hosted Mac, uploads it to TestFlight on the
+# fork's own Apple Developer team, and gives the build to one EXTERNAL tester group; never to
+# an internal one. Upstream's Release Hex Mobile (release-ios.yml: Xcode Cloud, Hex Internal)
+# does not run in the fork, and this workflow does not run upstream.
+#
+# - Identity: ios/scripts/personal-signing.py rewrites the team, the bundle identifiers, the
+#   App Group and the keyboard's URL scheme in the runner's checkout. None of it is committed.
+# - Signing: Xcode's automatic signing with the App Store Connect API key
+#   (-allowProvisioningUpdates). No certificate or provisioning profile is stored anywhere.
+# - The privacy gate (scripts/audit-ios-privacy.sh) runs as in every Release build, told the
+#   fork's bundle identifier (HEX_IOS_BUNDLE_ID), and once more on the archived app.
+# - The job holds a key that signs for the team, so it uses no cache and no action but
+#   actions/checkout, and the secrets reach only the steps that name them. xcodebuild prints
+#   its command line (key ID, issuer ID): GitHub masks those in the log, so no log is uploaded
+#   as an artifact, where nothing is masked.
+on:
+  push:
+    branches: [dev]
+    paths:
+      # What ios/project.yml builds from (its tests' fixtures under tests/ included, as in
+      # upstream's own check for mobile changes), the gate its Release build runs, and this
+      # workflow. Markdown under ios/ alone starts nothing.
+      - "ios/**"
+      - "!ios/**/*.md"
+      - "app/AppIcon.icon/**"
+      - "scripts/audit-ios-privacy.*"
+      - "tests/fixtures/vocabulary/audio/term-hex-1.wav"
+      - "tests/fixtures/hex-words/**"
+      - ".github/workflows/testflight-external.yml"
+      - ".github/testflight/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time. A running build finishes its upload; of the pushes that land meanwhile only
+# the newest waits (GitHub replaces an older pending run in the group).
+concurrency:
+  group: testflight-external
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+# Repository variables, with the fork's own values when one is unset.
+env:
+  APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID || 'VTRRB2X9S3' }}
+  # The app's bundle identifier. The keyboard is <id>.keyboard, the widgets <id>.widgets,
+  # the App Group group.<id>.
+  IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.gonto.gex' }}
+  TESTFLIGHT_EXTERNAL_GROUP: ${{ vars.TESTFLIGHT_EXTERNAL_GROUP || 'External' }}
+  # Optional: a marketing version other than ios/project.yml's, and an exact Xcode (26.5).
+  IOS_MARKETING_VERSION: ${{ vars.IOS_MARKETING_VERSION }}
+  IOS_XCODE_VERSION: ${{ vars.IOS_XCODE_VERSION }}
+
+jobs:
+  testflight:
+    name: Archive, upload, distribute
+    # Only the fork, and only its dev branch (a dispatch from another branch ships nothing).
+    if: github.repository == 'mgonto/gontex' && github.ref == 'refs/heads/dev'
+    # GitHub-hosted (not upstream's Blacksmith runners): macOS 26 on Apple silicon, with
+    # every Xcode 26.x installed.
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - name: Check the setup
+        env:
+          HAS_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID != '' }}
+          HAS_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID != '' }}
+          HAS_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 != '' }}
+        run: |
+          problems=""
+          note() {
+            problems="$problems"$'\n'"- $1"
+            echo "::error title=TestFlight external is not set up::$1"
+          }
+          [ "$HAS_ISSUER_ID" = true ] || note "The secret APP_STORE_CONNECT_ISSUER_ID is missing."
+          [ "$HAS_KEY_ID" = true ] || note "The secret APP_STORE_CONNECT_KEY_ID is missing."
+          [ "$HAS_KEY_P8" = true ] || note "The secret APP_STORE_CONNECT_API_KEY_P8 (the whole .p8 file) is missing."
+          team='^[A-Z0-9]{10}$'
+          bundle='^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$'
+          version='^[0-9]+(\.[0-9]+){0,2}$'
+          [[ "$APPLE_TEAM_ID" =~ $team ]] || note "The variable APPLE_TEAM_ID is not a team ID (ten capital letters and digits)."
+          [[ "$IOS_BUNDLE_ID" =~ $bundle ]] || note "The variable IOS_BUNDLE_ID is not a bundle identifier (like com.example.app)."
+          case "$IOS_BUNDLE_ID" in
+            anomaly.hex | anomaly.hex.*) note "The variable IOS_BUNDLE_ID is Hex's own; use the fork's." ;;
+          esac
+          # The privacy gate fails any build whose strings mention research, an identifier included.
+          if grep -qi research <<< "$IOS_BUNDLE_ID"; then
+            note "The variable IOS_BUNDLE_ID contains \"research\", which the privacy gate (scripts/audit-ios-privacy.py) rejects."
+          fi
+          if [ -n "$IOS_MARKETING_VERSION" ] && ! [[ "$IOS_MARKETING_VERSION" =~ $version ]]; then
+            note "The variable IOS_MARKETING_VERSION is not a version (like 9.0.0)."
+          fi
+          if [ -n "$IOS_XCODE_VERSION" ] && ! [[ "$IOS_XCODE_VERSION" =~ $version ]]; then
+            note "The variable IOS_XCODE_VERSION is not an Xcode version (like 26.5)."
+          fi
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 99 ]; then
+            note "This run has been attempted more than 99 times; start a new run instead."
+          fi
+          if [ -n "$problems" ]; then
+            {
+              echo "### TestFlight external is not set up"
+              echo "$problems"
+              echo
+              echo "docs/testflight-fork.md lists the secrets and variables."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Team $APPLE_TEAM_ID, app $IOS_BUNDLE_ID, external group \"$TESTFLIGHT_EXTERNAL_GROUP\"."
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode 26
+        run: |
+          if [ -n "$IOS_XCODE_VERSION" ]; then
+            app="/Applications/Xcode_$IOS_XCODE_VERSION.app"
+          else
+            # The newest released Xcode 26 on the image; ios/project.yml is written for 26.6.
+            app=$(printf '%s\n' /Applications/Xcode_26*.app | grep -Eiv 'beta|candidate|_rc' | sort -V | tail -n 1 || true)
+          fi
+          if [ -z "$app" ] || [ ! -d "$app" ]; then
+            echo "::error title=No Xcode 26::Hex for iPhone needs Xcode 26 or later, and this runner has no ${app:-Xcode 26}."
+            printf '%s\n' /Applications/Xcode*.app
+            exit 1
+          fi
+          export DEVELOPER_DIR="$app/Contents/Developer"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          sw_vers
+          xcodebuild -version
+          major=$(xcodebuild -version | awk 'NR == 1 { split($2, parts, "."); print parts[1] }')
+          if [ "$major" -lt 26 ]; then
+            echo "::error title=Xcode is too old::Hex for iPhone needs Xcode 26 or later; $app is Xcode $major."
+            exit 1
+          fi
+          xcodebuild -showsdks | grep -i 'iphoneos' || true
+
+      - name: Check the helper scripts
+        run: |
+          python3 --version
+          python3 -I .github/testflight/test_asc.py
+          python3 -I scripts/test_audit_ios_privacy.py
+
+      - name: Version
+        run: |
+          version="$IOS_MARKETING_VERSION"
+          if [ -z "$version" ]; then
+            version=$(awk '$1 == "MARKETING_VERSION:" { print $2; exit }' ios/project.yml)
+          fi
+          pattern='^[0-9]+(\.[0-9]+){0,2}$'
+          if ! [[ "$version" =~ $pattern ]]; then
+            echo "::error::Could not read MARKETING_VERSION from ios/project.yml (got \"$version\")."
+            exit 1
+          fi
+          # Higher with every run and every re-run. The next step raises it past whatever is
+          # already on App Store Connect.
+          build=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
+          echo "HEX_MARKETING_VERSION=$version" >> "$GITHUB_ENV"
+          echo "HEX_RUN_BUILD_NUMBER=$build" >> "$GITHUB_ENV"
+          echo "Version $version, build number $build or higher."
+
+      # As Xcode Cloud prepares its build (ios/ci_scripts/ci_post_clone.sh: XcodeGen, the
+      # checked-in package pins, package resolution), after the fork's identity is written in.
+      # No secret is in reach here.
+      - name: Generate the project as the fork's app
+        env:
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_ENV_HINTS: "1"
+        run: |
+          brew install xcodegen
+          xcodegen --version
+          # Also writes an empty Bellhop key: Send feedback is left out, so a fork's build
+          # files no reports with Hex's own.
+          python3 ios/scripts/personal-signing.py "$APPLE_TEAM_ID" --app-id "$IOS_BUNDLE_ID"
+          sh ios/ci_scripts/ci_post_clone.sh
+          if grep -nE '5NZ4Q7NXJ4|PRODUCT_BUNDLE_IDENTIFIER = "?anomaly\.hex|group\.anomaly\.hex' \
+            ios/HEXMobile.xcodeproj/project.pbxproj ios/HEXMobile/HEXMobile.entitlements ios/HEXKeyboard/HEXKeyboard.entitlements; then
+            echo "::error title=Hex's own identity is still in the project::ios/scripts/personal-signing.py left the lines above; it needs to learn about them."
+            exit 1
+          fi
+
+      # Before the long build: the key works, the app exists, the group is external, and the
+      # build number is higher than every build already uploaded.
+      - name: App Store Connect key, app, group and build number
+        id: connect
+        env:
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          key_id='^[A-Za-z0-9]+$'
+          issuer='^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$'
+          if ! [[ "$ASC_KEY_ID" =~ $key_id ]]; then
+            echo "::error title=TestFlight external::The secret APP_STORE_CONNECT_KEY_ID is not a key ID: letters and digits only, no spaces or line breaks."
+            exit 1
+          fi
+          if ! [[ "$ASC_ISSUER_ID" =~ $issuer ]]; then
+            echo "::error title=TestFlight external::The secret APP_STORE_CONNECT_ISSUER_ID is not an issuer ID (a UUID, from Users and Access › Integrations), or has spaces or line breaks."
+            exit 1
+          fi
+          export ASC_KEY_PATH="$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          python3 -I .github/testflight/asc.py key --out "$ASC_KEY_PATH"
+          python3 -I .github/testflight/asc.py preflight \
+            --bundle-id "$IOS_BUNDLE_ID" --group "$TESTFLIGHT_EXTERNAL_GROUP" \
+            --marketing-version "$HEX_MARKETING_VERSION" --build "$HEX_RUN_BUILD_NUMBER"
+
+      - name: Archive
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          BUILD_NUMBER: ${{ steps.connect.outputs.build-number }}
+          # The privacy gate's expected identifier, for the Release build's own run of it.
+          HEX_IOS_BUNDLE_ID: ${{ env.IOS_BUNDLE_ID }}
+        run: |
+          log="$RUNNER_TEMP/archive.log"
+          archive="$RUNNER_TEMP/HEX.xcarchive"
+          set +e
+          xcodebuild archive \
+            -project ios/HEXMobile.xcodeproj -scheme HEXMobile -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$archive" \
+            -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            MARKETING_VERSION="$HEX_MARKETING_VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            HEX_IOS_BUNDLE_ID="$IOS_BUNDLE_ID" \
+            2>&1 | tee "$log" | {
+              if command -v xcbeautify > /dev/null 2>&1; then xcbeautify --renderer github-actions || cat; else cat; fi
+            }
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo "::group::Errors in the archive log"
+            grep -nE 'error:|rovisioning profile|No Accounts|No signing certificate|AssertionError' "$log" | tail -n 80 || true
+            echo "::endgroup::"
+            echo "::group::The end of the archive log"
+            tail -n 150 "$log"
+            echo "::endgroup::"
+            echo "::error title=Archive failed::xcodebuild archive failed ($status). docs/testflight-fork.md, When a run fails, lists the usual causes."
+            exit "$status"
+          fi
+          property() { /usr/libexec/PlistBuddy -c "Print :$2" "$1"; }
+          got="$(property "$archive/Info.plist" ApplicationProperties:CFBundleIdentifier) $(property "$archive/Info.plist" ApplicationProperties:CFBundleShortVersionString) $(property "$archive/Info.plist" ApplicationProperties:CFBundleVersion)"
+          want="$IOS_BUNDLE_ID $HEX_MARKETING_VERSION $BUILD_NUMBER"
+          if [ "$got" != "$want" ]; then
+            echo "::error title=The archive is not the build that was asked for::It is \"$got\", not \"$want\"."
+            exit 1
+          fi
+          for extension in "$archive"/Products/Applications/*.app/PlugIns/*.appex; do
+            identifier=$(property "$extension/Info.plist" CFBundleIdentifier)
+            number=$(property "$extension/Info.plist" CFBundleVersion)
+            echo "Extension $identifier, build $number."
+            if [ "$number" != "$BUILD_NUMBER" ]; then
+              echo "::error::The extension $identifier has build number $number, not the app's $BUILD_NUMBER."
+              exit 1
+            fi
+          done
+          echo "Archived $want."
+
+      - name: Privacy gate on the archived app
+        env:
+          HEX_IOS_BUNDLE_ID: ${{ env.IOS_BUNDLE_ID }}
+        run: |
+          for app in "$RUNNER_TEMP"/HEX.xcarchive/Products/Applications/*.app; do
+            scripts/audit-ios-privacy.sh "$app"
+          done
+
+      - name: Export for App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          cat > "$options" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>destination</key>
+            <string>export</string>
+            <key>signingStyle</key>
+            <string>automatic</string>
+            <key>teamID</key>
+            <string>$APPLE_TEAM_ID</string>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+            <key>testFlightInternalTestingOnly</key>
+            <false/>
+            <key>uploadSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+          plutil -lint "$options"
+          log="$RUNNER_TEMP/export.log"
+          set +e
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/HEX.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$options" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo "::error title=Export failed::xcodebuild -exportArchive failed ($status). The API key needs the Admin role for Xcode's cloud-managed distribution certificate (docs/testflight-fork.md)."
+            exit "$status"
+          fi
+          count=$(find "$RUNNER_TEMP/export" -maxdepth 1 -name '*.ipa' | wc -l | tr -d ' ')
+          if [ "$count" != 1 ]; then
+            echo "::error::The export has $count .ipa files, not one."
+            exit 1
+          fi
+
+      - name: Upload to App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          ipa=$(find "$RUNNER_TEMP/export" -maxdepth 1 -name '*.ipa')
+          log="$RUNNER_TEMP/upload.log"
+          # altool reads AuthKey_<key ID>.p8 from ./private_keys or API_PRIVATE_KEYS_DIR.
+          cd "$RUNNER_TEMP"
+          set +e
+          API_PRIVATE_KEYS_DIR="$RUNNER_TEMP/private_keys" xcrun altool --upload-app --type ios --file "$ipa" \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          # altool has printed an error and still exited 0 before.
+          if [ "$status" -ne 0 ] || grep -qE '^\*\*\* Error|ERROR ITMS-' "$log"; then
+            echo "::error title=Upload failed::altool did not upload the build (exit $status). Its output above says why."
+            exit 1
+          fi
+
+      # Waits for Apple to process the build, sets What to Test from the commit message, sends
+      # the build to Beta App Review when it needs it, and adds it to the external group.
+      - name: Give the build to the external group
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          BUILD_NUMBER: ${{ steps.connect.outputs.build-number }}
+        run: |
+          git log -1 --format=%B > "$RUNNER_TEMP/what-to-test.txt"
+          export ASC_KEY_PATH="$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          python3 -I .github/testflight/asc.py distribute \
+            --bundle-id "$IOS_BUNDLE_ID" --group "$TESTFLIGHT_EXTERNAL_GROUP" \
+            --marketing-version "$HEX_MARKETING_VERSION" --build "$BUILD_NUMBER" \
+            --notes-file "$RUNNER_TEMP/what-to-test.txt" --commit "$GITHUB_SHA" \
+            --timeout-minutes 40
+
+      # Xcode made a development certificate to archive with, and its private key dies with
+      # this runner. Revoke that one (matched by serial number), so they do not pile up.
+      - name: Revoke this runner's development certificate, remove the key
+        if: always()
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          export ASC_KEY_PATH="$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          if [ -f "$ASC_KEY_PATH" ]; then
+            python3 -I .github/testflight/asc.py revoke-runner-certificates ||
+              echo "::warning title=TestFlight external::Could not revoke this runner's development certificate; remove it under Certificates, Identifiers & Profiles if they pile up."
+          fi
+          rm -rf "$RUNNER_TEMP/private_keys"

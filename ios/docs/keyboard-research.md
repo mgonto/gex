@@ -16,7 +16,10 @@ the network transport. Public `HEXMobile` and `HEXKeyboard` never compile them.
 
 `HEXMobile/PrivacyInfo.xcprivacy` is unchanged. The research host has its own
 manifest. Every public **Release** build runs `scripts/audit-ios-privacy.sh`
-after embedding extensions. The gate checks:
+after embedding extensions. The gate expects Hex's own bundle identifiers; a fork signed
+with `scripts/personal-signing.py` names its app's in `HEX_IOS_BUNDLE_ID` (a build setting
+on the `xcodebuild` command line reaches the gate), and nothing else about the gate changes.
+The gate checks:
 
 - Generated target dependencies, source/resource phases and all configurations.
 - Global and inherited xcconfig flags, including optional local includes.
