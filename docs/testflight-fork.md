@@ -240,8 +240,11 @@ within half an hour ("The job was not acquired by Runner of type hosted").
   (defaults above), `IOS_MARKETING_VERSION` (default: `ios/project.yml`'s), `IOS_XCODE_VERSION`
   (an exact Xcode on the runner, like `26.5`; default: the newest 26.x).
 
-Xcode Cloud needs none of this. With the workflow unused, the key can be revoked and the
-secrets deleted.
+Xcode Cloud needs none of this; the key and the secrets stay for this workflow. The key is
+only ever in the repository's secrets, which GitHub encrypts and shows to no one. The
+repository is public, so nothing secret goes into a file, a commit message or a pull
+request: git ignores `*.p8` and `.env`, and GitHub's secret scanning with push protection is
+on for the fork.
 
 ### Signing
 
@@ -295,7 +298,7 @@ submits its own.
   any string of the public app.
 - **The GitHub workflow's key is an Admin key.** Anyone who can push a branch with a workflow
   can read repository secrets. To narrow that, keep the secrets in an environment that admits
-  only `dev`, or delete them while Xcode Cloud does the work.
+  only `dev`.
 - **Upstream merges** can conflict in the four upstream files this changes:
   `release-ios.yml` (its `if:`), `scripts/audit-ios-privacy.py` (`HEX_IOS_BUNDLE_ID`, Hex's
   identifiers by default), `ios/scripts/personal-signing.py` (`--app-id`, the gate's app) and
