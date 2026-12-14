@@ -105,7 +105,8 @@ one else. `scripts/personal-signing.py <TEAM_ID> <bundle prefix>` (your team's t
 identifier and a prefix of yours, like `com.example.hex`) rewrites them in `project.yml`, the
 two entitlements files, `KeyboardSetup`, and `KeyboardBridge`'s App Group, and gives the
 keyboard's "open Hex" URL scheme a suffix so it never opens another copy of Hex on the same
-iPhone. With `--app-id <bundle identifier>` in place of the prefix, the app gets exactly that
+iPhone. It names your app for the Release build's privacy gate too (`HEX_IOS_BUNDLE_ID` in
+`project.yml`), so an archive of it passes as Hex's does. With `--app-id <bundle identifier>` in place of the prefix, the app gets exactly that
 identifier (extensions `<id>.keyboard` and `<id>.widgets`, App Group `group.<id>`), for
 identifiers already registered that way. It also leaves Send feedback out of the build (an empty `BELLHOP_REPORT_KEY` in the
 gitignored `HEXMobile/Feedback.local.xcconfig`, written only when there is none), so a changed

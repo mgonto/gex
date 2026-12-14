@@ -8,10 +8,13 @@ holds the API key. docs/testflight-fork.md is the guide.
     asc.py preflight ...                 the app, the external group, the build number to use
     asc.py distribute ...                processing, What to Test, Beta App Review, the group
     asc.py revoke-runner-certificates    the development certificates this runner made
+    asc.py what-to-test [--commit <sha>] What to Test for the commit message on standard input
 
-`key` reads APP_STORE_CONNECT_API_KEY_P8. The others read ASC_KEY_ID, ASC_ISSUER_ID and
-ASC_KEY_PATH (the .p8 file). A build is only ever given to a group that App Store Connect
-says is external (`find_external_group`); no command takes an internal one.
+`key` reads APP_STORE_CONNECT_API_KEY_P8. `what-to-test` reads no key: Xcode Cloud's build
+of the fork (ios/ci_scripts/ci_post_xcodebuild.sh) writes its notes with it. The others
+read ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH (the .p8 file). A build is only ever given
+to a group that App Store Connect says is external (`find_external_group`); no command
+takes an internal one.
 """
 from __future__ import annotations
 
@@ -337,6 +340,12 @@ def review_information_gaps(client: Client, app_id: str) -> list:
 # ---- Commands --------------------------------------------------------------------------
 
 
+def print_what_to_test(args) -> None:
+    """Bytes in and out, so the notes are UTF-8 whatever locale the build machine has."""
+    message = sys.stdin.buffer.read().decode("utf-8", "replace")
+    sys.stdout.buffer.write((what_to_test(message, args.commit or "") + "\n").encode("utf-8"))
+
+
 def write_key(args) -> None:
     pem = normalize_p8(os.environ.get("APP_STORE_CONNECT_API_KEY_P8", ""))
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), mode=0o700, exist_ok=True)
@@ -579,6 +588,9 @@ def main(argv: list | None = None) -> int:
             command.add_argument("--appear-minutes", type=int, default=20)
             command.add_argument("--poll-seconds", type=int, default=30)
     commands.add_parser("revoke-runner-certificates").set_defaults(run=revoke_runner_certificates)
+    notes = commands.add_parser("what-to-test")
+    notes.add_argument("--commit")
+    notes.set_defaults(run=print_what_to_test)
     args = parser.parse_args(argv)
     try:
         args.run(args)

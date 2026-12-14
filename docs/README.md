@@ -28,7 +28,7 @@ Start with the document for your task.
 - [`perf.md`](perf.md): strobe benchmark harness and isolated desktop benchmark cases.
 - [`downloads.md`](downloads.md): `src/net` TLS, proxy resolution, resumable downloads, and public download URLs.
 - [`releasing.md`](releasing.md): Release and Deploy workflows, security boundary (`.github/release/`), channels, and legacy feeds.
-- [`testflight-fork.md`](testflight-fork.md): the fork's own TestFlight workflow (external group), its Apple and GitHub setup, and upstream workflows that fail in a fork.
+- [`testflight-fork.md`](testflight-fork.md): the fork's own TestFlight builds for its external group (Xcode Cloud on every push to `dev`, a GitHub workflow by hand), their setup, and upstream workflows that fail in a fork.
 - [`plans/release-service.md`](plans/release-service.md): Anomaly release service target names, `install.json` receipt, and updater client rules.
 - [`windows-signing.md`](windows-signing.md): Azure Artifact Signing and three-step Inno Setup engine signing for Smart App Control.
 - [`test-builds.md`](test-builds.md): unsigned per-push `Hex Test` artifacts and isolated `hex-test` data root.

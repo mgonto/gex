@@ -33,4 +33,7 @@ action, and a TestFlight post-action for **Hex Internal**. Cloud owns the build
 number. Verify the run's source tag and the processed build in that group.
 
 **Release Hex Mobile** runs only in `anomalyco/hex`. The fork `mgonto/gontex` ships its own
-build to an external TestFlight group: [`docs/testflight-fork.md`](../../docs/testflight-fork.md).
+build to an external TestFlight group from its own Xcode Cloud, where
+`ci_scripts/ci_post_clone.sh` signs the clone for the workflow's team when that is not Hex's
+and `ci_scripts/ci_post_xcodebuild.sh` writes What to Test:
+[`docs/testflight-fork.md`](../../docs/testflight-fork.md).
