@@ -2,6 +2,7 @@
 """Fail closed on research code, configuration, resources or symbols in the public app."""
 import hashlib
 import json
+import os
 import pathlib
 import plistlib
 import re
@@ -12,6 +13,14 @@ import sys
 FORBIDDEN = r"HEX_RESEARCH|Research[A-Za-z0-9_]*|TypingLab|PromptDrill|KeyboardTouchPayload|hex[.]keyboard[.]research|hex-research-|[.]research(?:[.]keyboard)?|/v1/drops/|real_drop_features|prompt_drill"
 # Research-only UI copy must not slip through the shared localization catalog.
 RESEARCH_COPY = r"Typing lab|Drop last 60s session|Preview & drop|Configure Crucible|Crucible connection|Approve & send to Crucible|Internal research build|candidate words are omitted|Per-touch key codes"
+
+
+def bundle_identifiers(environ=None):
+    """The public app's and its keyboard's bundle identifiers: Hex's own, unless a fork signed
+    for another team (ios/scripts/personal-signing.py) names its app's in HEX_IOS_BUNDLE_ID."""
+    environ = os.environ if environ is None else environ
+    app = environ.get("HEX_IOS_BUNDLE_ID") or "anomaly.hex.mobile"
+    return app, app + ".keyboard"
 
 
 def audit_source(text, name):
@@ -128,11 +137,12 @@ def main():
 
     app = pathlib.Path(args[0])
     assert app.is_dir() and app.suffix == ".app", "Pass the built public HEX.app"
+    app_id, keyboard_id = bundle_identifiers()
     info = plistlib.loads((app / "Info.plist").read_bytes())
-    assert info["CFBundleIdentifier"] == "anomaly.hex.mobile", "Not the public app"
+    assert info["CFBundleIdentifier"] == app_id, "Not the public app"
     assert plistlib.loads((app / "PrivacyInfo.xcprivacy").read_bytes()) == plistlib.loads(manifest.read_bytes()), "Bundled manifest differs"
     extensions = list((app / "PlugIns").glob("*.appex"))
-    assert any(plistlib.loads((x / "Info.plist").read_bytes())["CFBundleIdentifier"] == "anomaly.hex.mobile.keyboard" for x in extensions), "Public keyboard missing"
+    assert any(plistlib.loads((x / "Info.plist").read_bytes())["CFBundleIdentifier"] == keyboard_id for x in extensions), "Public keyboard missing"
     for bundle in [app] + extensions:
         plist = plistlib.loads((bundle / "Info.plist").read_bytes())
         executable = bundle / plist["CFBundleExecutable"]
@@ -144,7 +154,7 @@ def main():
             assert not re.search(r"Research[A-Za-z0-9_]*|PromptDrill|vocabulary(?:-(?:train|holdout))?\.json", path.name), "Research resource leakage"
             if path.name in ("Info.plist", "PrivacyInfo.xcprivacy") or path.suffix in (".strings", ".loctable"):
                 audit_resource(path)
-        if plist["CFBundleIdentifier"] == "anomaly.hex.mobile.keyboard":
+        if plist["CFBundleIdentifier"] == keyboard_id:
             expected_keyboard = plistlib.loads((root / "ios/HEXKeyboard/PrivacyInfo.xcprivacy").read_bytes())
             assert plistlib.loads((bundle / "PrivacyInfo.xcprivacy").read_bytes()) == expected_keyboard, "Keyboard manifest differs"
     print("PASS: public app + extensions binary symbols/strings/plists/localizations/resources; target/configuration isolation; pinned privacy manifest")

@@ -66,6 +66,15 @@ class PrivacyGateTests(unittest.TestCase):
                     path.write_bytes(plistlib.dumps({"title": "Keyboard settings"}))
                     audit.audit_resource(path)
 
+    def test_public_identifiers_are_hexs_unless_a_fork_names_its_own(self):
+        hex_own = ("anomaly.hex.mobile", "anomaly.hex.mobile.keyboard")
+        self.assertEqual(audit.bundle_identifiers({}), hex_own)
+        self.assertEqual(audit.bundle_identifiers({"HEX_IOS_BUNDLE_ID": ""}), hex_own)
+        self.assertEqual(
+            audit.bundle_identifiers({"HEX_IOS_BUNDLE_ID": "com.example.app"}),
+            ("com.example.app", "com.example.app.keyboard"),
+        )
+
     def test_utf16_strings_are_inspected(self):
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory) / "Localizable.strings"

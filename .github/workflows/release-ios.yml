@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/dev'
+    # Anomaly's Xcode Cloud release. A fork ships its own (testflight-external.yml).
+    if: github.repository == 'anomalyco/hex' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

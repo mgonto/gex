@@ -5,10 +5,13 @@ Hex's bundle identifiers, App Group and team belong to its publisher: Xcode cann
 for anyone else. This rewrites them in place for a personal build:
 
     scripts/personal-signing.py <TEAM_ID> <bundle prefix, e.g. com.example.hex>
+    scripts/personal-signing.py <TEAM_ID> --app-id <the app's own bundle identifier>
     xcodegen generate
 
 - the team (`DEVELOPMENT_TEAM`) and every bundle identifier in `project.yml`
-  (`anomaly.hex.mobile…` becomes `<prefix>.mobile…`);
+  (`anomaly.hex.mobile…` becomes `<prefix>.mobile…`, or with `--app-id` the identifier
+  given: `com.example.app`, `com.example.app.keyboard`, `com.example.app.widgets`, and
+  the App Group `group.com.example.app`, for identifiers already registered that way);
 - the keyboard's bundle identifier the app looks for (`KeyboardSetup.swift`);
 - the App Group the app and the keyboard share (both entitlements files, `KeyboardBridge`);
 - the URL scheme the keyboard opens the app with, so a copy of Hex from TestFlight on the
@@ -60,16 +63,21 @@ def main() -> None:
         subprocess.run(["git", "checkout", "--", *FILES], cwd=IOS, check=True)
         print("Put back: " + ", ".join(FILES))
         return
+    exact = len(args) == 3 and args[1] == "--app-id"
+    if exact:
+        args = [args[0], args[2]]
     if len(args) != 2:
-        fail("usage: personal-signing.py <TEAM_ID> <bundle prefix> | --undo")
+        fail("usage: personal-signing.py <TEAM_ID> <bundle prefix> | <TEAM_ID> --app-id <bundle identifier> | --undo")
     team, prefix = args
+    # The app's own identifier: `<prefix>.mobile`, or the one `--app-id` names as it is.
+    app = prefix if exact else f"{prefix}.mobile"
     if not re.fullmatch(r"[A-Z0-9]{10}", team):
         fail(f"{team!r} is not a team identifier (ten letters and digits, from developer.apple.com › Membership)")
     if not re.fullmatch(r"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+", prefix):
-        fail(f"{prefix!r} is not a bundle prefix (like com.example.hex)")
-    if prefix == PREFIX:
-        fail("that is Hex's own prefix; pick one of yours")
-    group = f"group.{prefix}.mobile"
+        fail(f"{prefix!r} is not a bundle {'identifier (like com.example.app)' if exact else 'prefix (like com.example.hex)'}")
+    if prefix == PREFIX or app == f"{PREFIX}.mobile":
+        fail("that is Hex's own; pick one of yours")
+    group = f"group.{app}"
     scheme = SCHEME + "-" + prefix.replace(".", "-").lower()
 
     texts = {name: (IOS / name).read_text() for name in FILES}
@@ -78,12 +86,12 @@ def main() -> None:
     yml = texts["project.yml"]
     yml = replace(yml, rf"(DEVELOPMENT_TEAM: ){TEAM}", rf"\g<1>{team}", "project.yml")
     yml = replace(yml, rf"(bundleIdPrefix: ){re.escape(PREFIX)}\b", rf"\g<1>{prefix}", "project.yml")
-    yml = replace(yml, rf"(PRODUCT_BUNDLE_IDENTIFIER: ){bundle}", rf"\g<1>{prefix}.mobile", "project.yml", least=3)
+    yml = replace(yml, rf"(PRODUCT_BUNDLE_IDENTIFIER: ){bundle}", rf"\g<1>{app}", "project.yml", least=3)
     yml = replace(yml, rf"(- ){SCHEME}\b", rf"\g<1>{scheme}", "project.yml")
     texts["project.yml"] = yml
 
     setup = "HEXMobile/KeyboardSetup.swift"
-    texts[setup] = replace(texts[setup], rf'(keyboardBundleID = "){bundle}', rf"\g<1>{prefix}.mobile", setup, least=2)
+    texts[setup] = replace(texts[setup], rf'(keyboardBundleID = "){bundle}', rf"\g<1>{app}", setup, least=2)
 
     for name in ("HEXMobile/HEXMobile.entitlements", "HEXKeyboard/HEXKeyboard.entitlements", "HEXShared/KeyboardBridge.swift"):
         texts[name] = replace(texts[name], re.escape(GROUP), group, name)
@@ -95,7 +103,7 @@ def main() -> None:
 
     for name, text in texts.items():
         (IOS / name).write_text(text)
-    print(f"Team {team}, bundle identifiers {prefix}.mobile…, App Group {group}, URL scheme {scheme}.")
+    print(f"Team {team}, bundle identifiers {app}…, App Group {group}, URL scheme {scheme}.")
     feedback = IOS / FEEDBACK
     if not feedback.exists():
         feedback.write_text("// A personal build files no feedback with Hex's own.\nBELLHOP_REPORT_KEY =\n")
