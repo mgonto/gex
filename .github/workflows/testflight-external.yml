@@ -1,10 +1,11 @@
 name: TestFlight external
 
-# The fork's own iPhone release (docs/testflight-fork.md). A push to dev that changes what the
-# iPhone app is built from archives it on a GitHub-hosted Mac, uploads it to TestFlight on the
-# fork's own Apple Developer team, and gives the build to one EXTERNAL tester group; never to
-# an internal one. Upstream's Release Hex Mobile (release-ios.yml: Xcode Cloud, Hex Internal)
-# does not run in the fork, and this workflow does not run upstream.
+# The fork's iPhone release by hand (docs/testflight-fork.md). Xcode Cloud ships the fork on
+# every push to dev; this is the way without it, run from the Actions tab or `gh workflow run`.
+# It archives the app on a GitHub-hosted Mac, uploads it to TestFlight on the fork's own Apple
+# Developer team, and gives the build to one EXTERNAL tester group; never to an internal one.
+# Upstream's Release Hex Mobile (release-ios.yml: Xcode Cloud, Hex Internal) does not run in
+# the fork, and this workflow does not run upstream.
 #
 # - Identity: ios/scripts/personal-signing.py rewrites the team, the bundle identifiers, the
 #   App Group and the keyboard's URL scheme in the runner's checkout. None of it is committed.
@@ -16,27 +17,15 @@ name: TestFlight external
 #   actions/checkout, and the secrets reach only the steps that name them. xcodebuild prints
 #   its command line (key ID, issuer ID): GitHub masks those in the log, so no log is uploaded
 #   as an artifact, where nothing is masked.
+# - Its build number is above every build on App Store Connect, Xcode Cloud's included. Xcode
+#   Cloud counts on its own, so after a run here its next build number has to be raised.
 on:
-  push:
-    branches: [dev]
-    paths:
-      # What ios/project.yml builds from (its tests' fixtures under tests/ included, as in
-      # upstream's own check for mobile changes), the gate its Release build runs, and this
-      # workflow. Markdown under ios/ alone starts nothing.
-      - "ios/**"
-      - "!ios/**/*.md"
-      - "app/AppIcon.icon/**"
-      - "scripts/audit-ios-privacy.*"
-      - "tests/fixtures/vocabulary/audio/term-hex-1.wav"
-      - "tests/fixtures/hex-words/**"
-      - ".github/workflows/testflight-external.yml"
-      - ".github/testflight/**"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# One at a time. A running build finishes its upload; of the pushes that land meanwhile only
+# One at a time. A running build finishes its upload; of the runs asked for meanwhile only
 # the newest waits (GitHub replaces an older pending run in the group).
 concurrency:
   group: testflight-external

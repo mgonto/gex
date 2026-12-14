@@ -39,7 +39,7 @@ the area you touch is the spec for it.
 | `HEXActivity/`, `HEXWidgets/` | ActivityKit attributes and intents, the Live Activity and Control Center widgets |
 | `HEXMobileTests/` | Unit tests, run with `xcodebuild test` |
 | `benchmark/`, `scripts/` | Typing replays; build-time helpers for the emoji index and typing models |
-| `ci_scripts/` | Xcode Cloud's post-clone step |
+| `ci_scripts/` | Xcode Cloud's post-clone step, and a fork's What to Test after its build |
 
 ## Build and test
 

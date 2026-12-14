@@ -12,6 +12,8 @@ for anyone else. This rewrites them in place for a personal build:
   (`anomaly.hex.mobile…` becomes `<prefix>.mobile…`, or with `--app-id` the identifier
   given: `com.example.app`, `com.example.app.keyboard`, `com.example.app.widgets`, and
   the App Group `group.com.example.app`, for identifiers already registered that way);
+- the app the privacy gate of a Release build expects (`HEX_IOS_BUNDLE_ID`, a build setting
+  `scripts/audit-ios-privacy.py` reads), so your own app archives as Hex's does;
 - the keyboard's bundle identifier the app looks for (`KeyboardSetup.swift`);
 - the App Group the app and the keyboard share (both entitlements files, `KeyboardBridge`);
 - the URL scheme the keyboard opens the app with, so a copy of Hex from TestFlight on the
@@ -84,7 +86,8 @@ def main() -> None:
     bundle = re.escape(PREFIX) + r"\.mobile"
 
     yml = texts["project.yml"]
-    yml = replace(yml, rf"(DEVELOPMENT_TEAM: ){TEAM}", rf"\g<1>{team}", "project.yml")
+    # Beside the team, for every target: the app a Release build's privacy gate is to expect.
+    yml = replace(yml, rf"( +)(DEVELOPMENT_TEAM: ){TEAM}", rf"\g<1>\g<2>{team}\n\g<1>HEX_IOS_BUNDLE_ID: {app}", "project.yml")
     yml = replace(yml, rf"(bundleIdPrefix: ){re.escape(PREFIX)}\b", rf"\g<1>{prefix}", "project.yml")
     yml = replace(yml, rf"(PRODUCT_BUNDLE_IDENTIFIER: ){bundle}", rf"\g<1>{app}", "project.yml", least=3)
     yml = replace(yml, rf"(- ){SCHEME}\b", rf"\g<1>{scheme}", "project.yml")

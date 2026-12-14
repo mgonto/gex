@@ -1,52 +1,24 @@
 # TestFlight builds of the fork
 
-`mgonto/gontex` ships its own iPhone build. The **TestFlight external** workflow
-(`.github/workflows/testflight-external.yml`) archives Hex for iPhone on a GitHub-hosted Mac,
-uploads it to TestFlight on the fork's own Apple Developer team, and gives the build to one
-**external** tester group. It never gives a build to an internal group. Upstream's
-**Release Hex Mobile** (`release-ios.yml`: Xcode Cloud, Anomaly's team, Hex Internal) is
+`mgonto/gontex` ships its own iPhone build: Hex for iPhone, signed for the fork's own Apple
+Developer team, uploaded to TestFlight and given to one **external** tester group. Two ways
+get it there:
+
+- **Xcode Cloud**, Apple's build service, on every push to `dev`. Its workflow lives in App
+  Store Connect, not in the repository; the repository's part is `ios/ci_scripts/`.
+- **TestFlight external** (`.github/workflows/testflight-external.yml`), by hand, on a
+  GitHub-hosted Mac: the way without Xcode Cloud. It never gives a build to an internal group.
+
+Upstream's **Release Hex Mobile** (`release-ios.yml`: Anomaly's Xcode Cloud, Hex Internal) is
 guarded to `anomalyco/hex` and does nothing here.
 
-Not run yet: nothing in it could be exercised before the secrets existed, so the first run is
-its first real test. [When a run fails](#when-a-run-fails) lists where it is most likely to stop.
-
-## What a run does
-
-It starts on a push to `dev` that changes `ios/**` (Markdown aside), `app/AppIcon.icon`,
-`scripts/audit-ios-privacy.*`, the test fixtures under `tests/fixtures` that `ios/project.yml`
-names, or the workflow and `.github/testflight/`. **Run workflow** in the Actions tab starts one by hand, from `dev` only.
-One run at a time: a running one finishes, and of the pushes that land meanwhile only the
-newest waits.
-
-1. Checks the secrets and variables, and fails with the list of what is missing.
-2. Selects the newest Xcode 26 on the runner.
-3. Writes the fork's identity into the checkout (`ios/scripts/personal-signing.py <team>
-   --app-id <bundle id>`), then prepares the project as Xcode Cloud does
-   (`ios/ci_scripts/ci_post_clone.sh`: XcodeGen, the checked-in package pins, package resolution).
-4. Asks App Store Connect for the app, checks the group is external, and picks the build number.
-5. Archives the `HEXMobile` scheme (Release), signed automatically with the API key. The
-   Release build runs the privacy gate (`scripts/audit-ios-privacy.sh`); the workflow runs it
-   once more on the archived app.
-6. Exports the `.ipa` for App Store Connect and uploads it with `altool`.
-7. Waits for Apple to process the build (up to 40 minutes), sets **What to Test** to the
-   commit message, sends the build to Beta App Review when it needs it, and adds it to the group.
-8. Revokes the development certificate Xcode made on the runner, and deletes the key file.
-
-**Version and build number.** The version is `MARKETING_VERSION` in `ios/project.yml` (9.0.0),
-unless the `IOS_MARKETING_VERSION` variable names another. The build number is
-`run number × 100 + attempt`, so a re-run gets a new one, raised past the highest build already
-on App Store Connect when that is higher (builds uploaded from Xcode, or a renamed workflow).
-The app and both extensions get the same number.
-
-**Runner.** `macos-26`, GitHub's own macOS 26 runner on Apple silicon (in December 2026 also
-what `macos-latest` means), not upstream's Blacksmith runners, which a fork cannot use. Its
-image has every Xcode 26.x (26.0.1 to 26.6, default 26.6, which `ios/project.yml` is written
-for); Xcode 27 is only on the separate `xcode-27` image. Standard runners are free for a
-public repository.
+Neither has finished a build yet (14 December 2026). GitHub had no macOS runner for the
+workflow's first run in three attempts, which is why Xcode Cloud is the regular way, and its
+workflow is still to be created: [Create the workflow](#create-the-workflow).
 
 ## The fork's identity
 
-| | Value | Variable |
+| | Value | GitHub variable |
 | --- | --- | --- |
 | Team | `VTRRB2X9S3` | `APPLE_TEAM_ID` |
 | App | `com.gonto.gex`: **Gontex Keyboard**, [Apple ID 6846569854](https://appstoreconnect.apple.com/apps/6846569854/testflight/ios) | `IOS_BUNDLE_ID` |
@@ -55,12 +27,16 @@ public repository.
 | App Group | `group.com.gonto.gex` | derived: `group.<IOS_BUNDLE_ID>` |
 | External TestFlight group | `External` | `TESTFLIGHT_EXTERNAL_GROUP` |
 
-The values are the workflow's defaults; a repository variable of that name replaces one.
+The repository keeps Hex's own identity. Each build writes the fork's into its own checkout
+with `ios/scripts/personal-signing.py <team> --app-id <bundle id>`, and commits none of it:
+Xcode Cloud takes the team and the bundle identifier from its workflow, the GitHub workflow
+from the variables above (the values in the table are its defaults).
 `com.gonto.gex.research` and `com.gonto.gex.research.keyboard` are the research targets'
-identifiers. The workflow never builds or ships those.
+identifiers. Neither way builds or ships those.
 
-`personal-signing.py --app-id` rewrites, in the runner's checkout only: the team and every
-bundle identifier in `ios/project.yml`, the keyboard's identifier the app looks for
+`personal-signing.py --app-id` rewrites: the team and every bundle identifier in
+`ios/project.yml`, the app the Release build's privacy gate expects (`HEX_IOS_BUNDLE_ID`, a
+build setting beside the team), the keyboard's identifier the app looks for
 (`KeyboardSetup`), the App Group in both entitlements files and `KeyboardBridge` (which is
 also the Keychain group Remote transcription's key is kept in), and the URL scheme the
 keyboard opens the app with (`hex-dictation-com-gonto-gex`). The widgets extension has no
@@ -70,36 +46,182 @@ log subsystems, the `.hexwords` file type and two Darwin notification names.
 **Send feedback is left out** of the fork's builds: `personal-signing.py` writes an empty
 Bellhop key, so testers' reports never land in Hex's own Bellhop workspace.
 
-## Set up once
+## Apple account
 
-### Apple
+Both ways need these, once:
 
-- **Apple Developer Program** membership (paid). TestFlight needs it.
+- **Apple Developer Program** membership (paid). TestFlight needs it, and it includes 25
+  Xcode Cloud compute hours a month.
 - **Identifiers** (Certificates, Identifiers & Profiles): the three explicit App IDs above,
   and the App Group `group.com.gonto.gex`, enabled and assigned on the app's and the
-  keyboard's App IDs. Xcode registers missing App IDs, but do not count on it for the group.
-- **One registered device** on the team. Xcode signs the archive with a development profile,
-  and Apple makes none for a team with no device.
+  keyboard's App IDs.
 - **App Store Connect app record** for `com.gonto.gex` (Gontex Keyboard, 6846569854).
 - **TestFlight**: an external group named exactly `External`, and Test Information filled in
   (Beta App Description, Feedback Email, the review contact's name, phone and email, sign-in
-  details or "not required"). Apple refuses a Beta App Review submission without it; the
-  workflow warns when a field is empty. Export compliance needs no answer: `Info.plist`
-  declares `ITSAppUsesNonExemptEncryption = false`.
+  details or "not required"). Apple refuses a Beta App Review submission without it. Export
+  compliance needs no answer: `Info.plist` declares `ITSAppUsesNonExemptEncryption = false`.
+
+## Xcode Cloud: every push to dev
+
+### What a build does
+
+1. Xcode Cloud clones the pushed commit and runs `ios/ci_scripts/ci_post_clone.sh`. The
+   workflow's team is not Hex's, so the script signs the clone for the fork
+   (`personal-signing.py "$CI_TEAM_ID" --app-id "$CI_BUNDLE_ID"`, both from Xcode Cloud),
+   then prepares the project as upstream's does: XcodeGen, the checked-in package pins,
+   package resolution. For Hex's own team, and outside Xcode Cloud, it rewrites nothing.
+2. It archives the `HEXMobile` scheme (Release) and signs it itself: no certificate, profile
+   or key is kept anywhere. The Release build runs the privacy gate
+   (`scripts/audit-ios-privacy.sh`), which expects the app the rewrite named.
+3. `ios/ci_scripts/ci_post_xcodebuild.sh` writes **What to Test**: the commit's message
+   without its trailers, and the commit (`ios/TestFlight/WhatToTest.en-US.txt`, where Xcode
+   Cloud looks for it; the same text the GitHub workflow sets). A build never fails for want
+   of notes.
+4. It uploads the build to TestFlight, and the workflow's post-action gives it to `External`.
+   The first build of a version goes through Beta App Review.
+
+The version is `MARKETING_VERSION` in `ios/project.yml` (9.0.0). The build number is Xcode
+Cloud's own count, on the app and both extensions.
+
+### Create the workflow
+
+Once, in Xcode on a Mac: Apple has the first workflow of a project made there. Afterwards it
+can be changed in Xcode or in App Store Connect › the app › Xcode Cloud › Manage Workflows.
+The names below are Apple's documentation's in December 2026; a newer Xcode may word a
+label differently.
+
+Before starting: the scripts above are on `dev`; Xcode › Settings › Accounts has the Apple
+Account of team `VTRRB2X9S3` (Account Holder or Admin); you can sign in to GitHub as
+`mgonto`, the repository's admin; Homebrew is installed.
+
+1. Make the project, in a fresh clone (its only remote is the fork, so Xcode cannot pick
+   upstream's repository). Nothing from this clone is ever committed:
+
+   ```sh
+   git clone https://github.com/mgonto/gontex.git ~/gontex-xcode-cloud
+   cd ~/gontex-xcode-cloud/ios
+   python3 scripts/personal-signing.py VTRRB2X9S3 --app-id com.gonto.gex
+   sh ci_scripts/ci_post_clone.sh
+   open HEXMobile.xcodeproj
+   ```
+
+2. In Xcode, open the Report navigator (⌘9), click **Cloud**, then **Get Started**.
+3. **Select a Product**: the app with bundle identifier `com.gonto.gex` (not the Research
+   one). If asked for a team, the one with ID `VTRRB2X9S3`. **Next**.
+4. **Review Workflow**: click **Edit Workflow** and set:
+   - **General**: Name `TestFlight External`. Tick **Restrict Editing** (Apple requires it
+     for a build that can go to external testers).
+   - **Environment**: Xcode Version **26.6**, which `ios/project.yml` is written for
+     (**Latest Release** if 26.6 is not offered). Tick **Clean** (required for external
+     testers).
+   - **Start Conditions**: keep **Branch Changes** with Source Branch **Custom Branches** ›
+     `dev`, and leave Files and Folders as it is. Delete a **Pull Request Changes** condition
+     if there is one, or every pull request would reach the testers.
+   - **Actions** › **Archive - iOS**: Platform **iOS**, Scheme **HEXMobile**, Deployment
+     Preparation **TestFlight and App Store** (not "Internal Testing Only").
+   - **Post-Actions** › **+** › **TestFlight External Testing**: Artifact **Archive - iOS**,
+     then **+** under Groups › `External`.
+   - **Save**.
+5. **Next**, then **Grant Access** on "Grant Access to Your Source Code". A browser opens
+   App Store Connect and then GitHub: sign in as `mgonto`, install the **Xcode Cloud** app
+   on the `mgonto` account with **Only select repositories** › `mgonto/gontex`, and finish
+   the steps. Back in Xcode the sheet shows access is granted: **Next**.
+6. If a **Confirm Existing App** sheet appears, it must name Gontex Keyboard and
+   `com.gonto.gex`: **Next**. Then **Complete**.
+7. If TestFlight already lists a build of 9.0.0, first raise Xcode Cloud's count above its
+   number ([Build numbers](#build-numbers)). Then choose `dev` and **Start Build**. (Later
+   builds by hand: Control-click the workflow under Cloud › **Start Build**.)
+8. Follow the build under Report navigator › **Cloud**, or App Store Connect › the app ›
+   **Xcode Cloud** › **Builds**. A good one ends with 9.0.0 in TestFlight under `External`,
+   "Waiting for Review" the first time.
+
+If step 4 offers no TestFlight External Testing yet, finish the steps without it and add it
+after the first build: Report navigator › Cloud › Control-click the app › **Manage
+Workflows** › double-click the workflow.
+
+To spend fewer hours, narrow the start condition: Files and Folders › **Custom Conditions** ›
+**Start a Build** › **Any File** › the `ios` folder. Then a push that only changes
+`scripts/audit-ios-privacy.*` or `.github/testflight/` starts nothing. `[ci skip]` in a
+commit message skips that push.
+
+### Build numbers
+
+Xcode Cloud counts builds from 1, and TestFlight refuses a build number it has already seen
+for 9.0.0, or one below the highest it has. So when builds were uploaded another way (Xcode's
+Organizer, or the GitHub workflow below), set the count above them: App Store Connect › the
+app › **Xcode Cloud** › **Settings** › **Build Number** › **Edit** beside Next Build Number.
+
+### When a build fails
+
+| Where | Message | Cause |
+| --- | --- | --- |
+| Post-clone script | `personal-signing: … expected …` | Upstream moved an identifier the rewrite looks for; `personal-signing.py` needs it. |
+| Archive | no profiles for `com.gonto.gex…` | An App ID or the App Group is missing, or the group is not assigned to the app and the keyboard. |
+| Archive | `AssertionError: Not the public app` | The workflow's product is not `com.gonto.gex`, so the rewrite named another app. |
+| Archive | other `AssertionError` from `audit-ios-privacy.py` | The privacy gate: research code in the public app. |
+| Archive | errors only Xcode Cloud has | Another Xcode than the code is written for: Environment › Xcode Version. |
+| Upload | the build number is not higher, or is used | [Build numbers](#build-numbers). |
+| TestFlight External Testing | the post-action fails, or the build stays out of `External` | Deployment Preparation is not TestFlight and App Store, Clean is off, or Test Information is incomplete. |
+| Nothing starts on a push | | The start condition is not `dev`, or the Xcode Cloud app lost its access to the repository on GitHub. |
+
+### Limits
+
+- **25 compute hours a month** come with the membership and do not carry over; more is a
+  paid plan (100 hours for $49.99 a month in December 2026). A clean build, which external
+  testing requires, takes longer than a cached one.
+- **Every push to `dev` builds**, whatever it changes, unless the start condition is narrowed
+  as above. With Auto-cancel Builds on (the default), a newer push cancels a build still
+  running.
+- **The project is generated.** Apple's documentation warns that a project made by a tool may
+  fail to set up or build in Xcode Cloud. Upstream's own Xcode Cloud builds this same
+  generated project.
+- **The notes are in U.S. English** (`WhatToTest.en-US.txt`).
+
+## The GitHub workflow: by hand
+
+For when Xcode Cloud cannot build (no hours left, an outage). **Run workflow** in the Actions
+tab, or `gh workflow run testflight-external.yml -R mgonto/gontex --ref dev`; it runs from
+`dev` only, one run at a time. A push starts nothing.
+
+**After a run, raise Xcode Cloud's count** above the run's build number
+([Build numbers](#build-numbers)), or Xcode Cloud's next upload is refused.
+
+### What a run does
+
+1. Checks the secrets and variables, and fails with the list of what is missing.
+2. Selects the newest Xcode 26 on the runner.
+3. Writes the fork's identity into the checkout (`personal-signing.py <team> --app-id
+   <bundle id>`), then prepares the project with `ios/ci_scripts/ci_post_clone.sh`.
+4. Asks App Store Connect for the app, checks the group is external, and picks the build number.
+5. Archives the `HEXMobile` scheme (Release), signed automatically with the API key. The
+   Release build runs the privacy gate; the workflow runs it once more on the archived app.
+6. Exports the `.ipa` for App Store Connect and uploads it with `altool`.
+7. Waits for Apple to process the build (up to 40 minutes), sets **What to Test** to the
+   commit message, sends the build to Beta App Review when it needs it, and adds it to the group.
+8. Revokes the development certificate Xcode made on the runner, and deletes the key file.
+
+**Version and build number.** The version is `MARKETING_VERSION` in `ios/project.yml` (9.0.0),
+unless the `IOS_MARKETING_VERSION` variable names another. The build number is
+`run number × 100 + attempt`, raised past the highest build already on App Store Connect
+(Xcode Cloud's included) when that is higher. The app and both extensions get the same number.
+
+**Runner.** `macos-26`, GitHub's own macOS 26 runner on Apple silicon (in December 2026 also
+what `macos-latest` means), not upstream's Blacksmith runners, which a fork cannot use. Its
+image has every Xcode 26.x (26.0.1 to 26.6, default 26.6, which `ios/project.yml` is written
+for); Xcode 27 is only on the separate `xcode-27` image. Standard runners are free for a
+public repository, and GitHub may have none to give: a job no runner picks up is cancelled
+within half an hour ("The job was not acquired by Runner of type hosted").
+
+### Set up once
+
+- **One registered device** on the team. Xcode signs the archive with a development profile,
+  and Apple makes none for a team with no device.
 - **API key**: Users and Access › Integrations › App Store Connect API › Team Keys, role
   **Admin**. Note the Issuer ID (above the list) and the Key ID, and download the `.p8`
   (once only). Admin because Xcode makes the development certificate and the profiles with
   it, and signs the upload with the team's cloud-managed distribution certificate, which
   Apple documents for Admin keys. App Manager covers the upload and the TestFlight calls and
   may be enough; that is untested. An Individual key has no issuer and does not work here.
-
-### GitHub (`mgonto/gontex`)
-
-- **Workflows are on** in the fork (Actions enabled, every action allowed, a read-only token
-  by default), so nothing needs enabling. A fresh fork may instead show "Workflows aren't
-  being run on this forked repository" in the Actions tab, with a button that turns them on.
-  Being on, upstream's workflows run here too, and two of them start on every push to `dev`:
-  see [Upstream's other workflows](#upstreams-other-workflows) before merging anything.
 - **Secrets** (Settings › Secrets and variables › Actions):
 
   | Secret | Value |
@@ -118,10 +240,10 @@ Bellhop key, so testers' reports never land in Hex's own Bellhop workspace.
   (defaults above), `IOS_MARKETING_VERSION` (default: `ios/project.yml`'s), `IOS_XCODE_VERSION`
   (an exact Xcode on the runner, like `26.5`; default: the newest 26.x).
 
-Set the secrets before this lands on `dev`: the merge itself changes the workflow file, so it
-starts the first run.
+Xcode Cloud needs none of this. With the workflow unused, the key can be revoked and the
+secrets deleted.
 
-## Signing
+### Signing
 
 Xcode signs everything itself, with the API key (`-allowProvisioningUpdates` and the
 `-authenticationKey…` flags on both `xcodebuild archive` and `-exportArchive`). No
@@ -137,10 +259,11 @@ The job uses no cache and no action but `actions/checkout`, and its helper
 (`.github/testflight/asc.py`, tested by `test_asc.py`) needs only Python's standard library
 and macOS's `openssl`, so nothing is installed while the key is in reach.
 
-## When a run fails
+### When a run fails
 
 | Step | Message | Cause |
 | --- | --- | --- |
+| (none ran) | The job was not acquired by Runner of type hosted | GitHub had no macOS runner. Run it again later. |
 | Check the setup | "…is missing" | A secret is not set. |
 | App Store Connect key… | refused the API key (401) | Key ID, Issuer ID and `.p8` do not belong together, or the key is revoked. |
 | App Store Connect key… | no app with the bundle ID | No app record for `IOS_BUNDLE_ID`, or the key cannot see it. |
@@ -159,23 +282,26 @@ submits its own.
 
 - **Beta App Review.** The first external build of a version is reviewed by Apple, often
   within a day. Later builds of the same version are usually approved at once, which is why
-  the version stays 9.0.0. A new `IOS_MARKETING_VERSION` starts a new review.
-- **Every qualifying push reaches testers**, who are notified of each approved build. An
-  external group holds at most 10,000 testers, and a build expires after 90 days.
+  the version stays 9.0.0. A new version starts a new review.
+- **Every build reaches testers**, who are notified of each approved one. An external group
+  holds at most 10,000 testers, and a build expires after 90 days.
 - **Same app as an Xcode build.** A TestFlight install and a build run from Xcode with these
   identifiers are one app on an iPhone: each replaces the other.
 - **The app and the keyboard must share the App Group**, and the app finds its keyboard by
   bundle identifier. Both come from `personal-signing.py`: if upstream adds an identifier that
-  script does not know, the workflow stops at "Hex's own identity is still in the project".
-- **`IOS_BUNDLE_ID` must not contain "research"**: the privacy gate rejects the word in any
-  string of the public app.
-- **The key is an Admin key.** Anyone who can push a branch with a workflow can read
-  repository secrets. To narrow that, keep the secrets in an environment that admits only `dev`.
-- **Upstream merges** can conflict in the three upstream files this changes:
+  script does not know, Xcode Cloud's build fails at signing, and the GitHub workflow stops
+  at "Hex's own identity is still in the project".
+- **The bundle identifier must not contain "research"**: the privacy gate rejects the word in
+  any string of the public app.
+- **The GitHub workflow's key is an Admin key.** Anyone who can push a branch with a workflow
+  can read repository secrets. To narrow that, keep the secrets in an environment that admits
+  only `dev`, or delete them while Xcode Cloud does the work.
+- **Upstream merges** can conflict in the four upstream files this changes:
   `release-ios.yml` (its `if:`), `scripts/audit-ios-privacy.py` (`HEX_IOS_BUNDLE_ID`, Hex's
-  identifiers by default) and `ios/scripts/personal-signing.py` (`--app-id`). Renaming the
-  repository needs the workflow's `github.repository` guard changed.
-- Scheduled workflows stop on a fork after 60 days without activity. This one is not scheduled.
+  identifiers by default), `ios/scripts/personal-signing.py` (`--app-id`, the gate's app) and
+  `ios/ci_scripts/ci_post_clone.sh` (the rewrite for another team). Renaming the repository
+  needs the GitHub workflow's `github.repository` guard changed, and Xcode Cloud's access
+  given again.
 
 ## Upstream's other workflows
 

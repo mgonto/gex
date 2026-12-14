@@ -9,6 +9,7 @@ import json
 import os
 import pathlib
 import subprocess
+import sys
 import tempfile
 import types
 import unittest
@@ -226,6 +227,15 @@ class NumberAndNotesTests(unittest.TestCase):
         self.assertTrue(long.endswith("…\n\nCommit 0123456."))
         self.assertEqual(asc.what_to_test("  \n", "0123456789abcdef"), "Commit 0123456.")
         self.assertEqual(asc.what_to_test(""), "A new build.")
+
+    def test_what_to_test_command_reads_a_message_and_no_key(self):
+        message = "fix(ios): el teclado ya no se cierra — ñ\n\nSigned-off-by: Someone <someone@example.com>\n"
+        environment = {name: value for name, value in os.environ.items() if not name.startswith(("ASC_", "APP_STORE_CONNECT_"))}
+        run = subprocess.run(
+            [sys.executable, "-I", asc.__file__, "what-to-test", "--commit", "0123456789abcdef"],
+            input=message.encode("utf-8"), capture_output=True, check=True, env={**environment, "LC_ALL": "C"},
+        )
+        self.assertEqual(run.stdout.decode("utf-8"), "fix(ios): el teclado ya no se cierra — ñ\n\nCommit 0123456.\n")
 
 
 class PreflightTests(WithKey):
