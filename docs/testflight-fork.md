@@ -95,11 +95,11 @@ Bellhop key, so testers' reports never land in Hex's own Bellhop workspace.
 
 ### GitHub (`mgonto/gontex`)
 
-- **Turn workflows on.** No workflow has ever run on the fork (0 runs, though Test builds
-  starts on every push to `dev`), which is GitHub's default for a fork: open the Actions tab
-  and choose "I understand my workflows, go ahead and enable them". The API already reports
-  Actions as enabled with all actions allowed, so that click is the only switch. Then see
-  [Upstream's other workflows](#upstreams-other-workflows): they start running too.
+- **Workflows are on** in the fork (Actions enabled, every action allowed, a read-only token
+  by default), so nothing needs enabling. A fresh fork may instead show "Workflows aren't
+  being run on this forked repository" in the Actions tab, with a button that turns them on.
+  Being on, upstream's workflows run here too, and two of them start on every push to `dev`:
+  see [Upstream's other workflows](#upstreams-other-workflows) before merging anything.
 - **Secrets** (Settings › Secrets and variables › Actions):
 
   | Secret | Value |
@@ -179,10 +179,11 @@ submits its own.
 
 ## Upstream's other workflows
 
-Once workflows are on, upstream's run in the fork as well. None can publish (they need
-Anomaly's AWS role, release service, npm identity or Cloudflare account), but some waste
-runners or hang on `blacksmith-6vcpu-macos-26`, a runner label no fork has: such a job waits
-up to 24 hours and is then cancelled.
+Upstream's workflows run in the fork as well. None can publish (they need Anomaly's AWS
+role, release service, npm identity or Cloudflare account), but some waste runners or hang on
+`blacksmith-6vcpu-macos-26`, a runner label no fork has: such a job waits up to 24 hours and
+is then cancelled. Until 14 December 2026 none had run here; the first was hex-agent-policy,
+on the pull request that added this page.
 
 | Workflow | In the fork |
 | --- | --- |
