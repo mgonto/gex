@@ -130,4 +130,86 @@ extension FullKeyboardEngine {
             deleteBackward(takesSwipeBack: false, source: "repeat")
         }
     }
+
+    /// Deletes the last word in one edit the keys know as their own, so one right after another
+    /// counts from what the last left, even where the host still shows the text before it.
+    /// `length` is how many characters go; nil (a held delete) is back to the last space.
+    func deleteWordBackward(length: Int? = nil, source: String = "repeat_word") {
+        commitHangulComposition()
+        retroactiveRepair.clearTransient()
+        swipedWord = nil
+        adaptiveTouch?.forget()
+        guard let before = typingContext, !before.isEmpty else {
+            deleteBackward(takesSwipeBack: false, source: source)
+            return
+        }
+        learning?.willErase(word: AutocorrectEngine.currentToken(in: before))
+        var count = 0
+        var index = before.endIndex
+        while index > before.startIndex, before[before.index(before: index)].isWhitespace {
+            index = before.index(before: index)
+            count += 1
+        }
+        while index > before.startIndex, !before[before.index(before: index)].isWhitespace {
+            index = before.index(before: index)
+            count += 1
+        }
+        tokenTaps.removeAll()
+        let deleteCount = max(1, length ?? count)
+        typingLog?.edit("delete_word", [
+            TypingLogField("deleted", .string(String(before.suffix(deleteCount)))),
+            TypingLogField("src", .string(source)),
+        ])
+        rememberShadowDelete(before: before, count: deleteCount)
+        withOwnEdit {
+            for _ in 0..<deleteCount {
+                target.deleteBackward()
+            }
+        }
+        autocorrect.noteDeleteAcrossCorrection(beforeDelete: before, afterDelete: typingContext)
+        lastSpaceAt = nil
+        didEdit()
+        typingLog?.context("delete_word")
+    }
+
+    /// Settings › Labs › Swipe space to delete a word: true when a space bar touch at `point` has
+    /// just gone far enough left to delete the last word, which it does there and then, not on the
+    /// lift. Far enough is a language swipe's `languageSwipeDistance`, more along than up or down,
+    /// so a tap that drifts is still a space. Once a touch: it is `committed`, so the rest of the
+    /// slide and the lift do nothing, nor does a hold or a key going down after it. A press the
+    /// trackpad, a dictation (`holdSpace`) or a rollover has taken already never deletes.
+    func swipesWordAway(_ touch: inout ActiveTouch, to point: CGPoint) -> Bool {
+        guard spaceSwipeDeletesWord, !touch.committed, !touch.isTrackpad, !touch.heldToDictate,
+              Self.languageSwipeStep(from: touch.startPoint, to: point) == 1 else { return false }
+        touch.committed = true
+        touch.isLanguageSwipe = false
+        deleteSwipedAwayWord()
+        return true
+    }
+
+    /// One swipe's delete: a word as delete's own slide counts them (`DeleteWordSwipe.wordLength`),
+    /// with that slide's tick. A selection goes alone, as with delete. Where the host shows nothing
+    /// before the cursor but has text (some at a line's start), it is one press of delete; an empty
+    /// field is left alone.
+    private func deleteSwipedAwayWord() {
+        let source = "space_swipe"
+        if !(target.selectedText ?? "").isEmpty {
+            // The text before the cursor stays, so no shadow of it a character shorter.
+            commitHangulComposition()
+            typingLog?.edit("delete", [TypingLogField("deletedCount", .int(0)), TypingLogField("src", .string(source))])
+            forgetTextAroundKeys()
+            adaptiveTouch?.forget()
+            tokenTaps.removeAll()
+            lastSpaceAt = nil
+            withOwnEdit { target.deleteBackward() }
+            didEdit()
+            typingLog?.context("delete_word")
+        } else if let length = DeleteWordSwipe.wordLength(before: typingContext ?? "") {
+            deleteWordBackward(length: length, source: source)
+        } else {
+            if target.hasText { deleteBackward(takesSwipeBack: false, source: source) }
+            return
+        }
+        onSelectionStep?()
+    }
 }

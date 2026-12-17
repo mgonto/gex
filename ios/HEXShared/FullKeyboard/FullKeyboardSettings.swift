@@ -82,6 +82,9 @@ struct FullKeyboardSettings {
     /// Simulator scenes pass `--experiment-hold-space-dictates` for Settings › Labs ›
     /// Hold space to dictate.
     static let holdSpaceDictatesLaunchArgument = "--experiment-hold-space-dictates"
+    /// Simulator scenes pass `--experiment-space-swipe-deletes-word` for Settings › Labs ›
+    /// Swipe space to delete a word.
+    static let spaceSwipeDeletesWordLaunchArgument = "--experiment-space-swipe-deletes-word"
     /// Simulator scenes pass `--experiment-row-one-numbers` for Settings › Labs ›
     /// Numbers on row 1.
     static let rowOneNumbersLaunchArgument = "--experiment-row-one-numbers"
@@ -130,6 +133,7 @@ struct FullKeyboardSettings {
         static let periodPunctuation = "experiments.periodPunctuation"
         static let emojiFavourites = "experiments.emojiFavourites"
         static let holdSpaceDictates = "experiments.holdSpaceDictates"
+        static let spaceSwipeDeletesWord = "experiments.spaceSwipeDeletesWord"
         static let rowOneNumbers = "experiments.rowOneNumbers"
         static let quickAccents = "experiments.quickAccents"
         static let emojiShortcodes = "experiments.emojiShortcodes"
@@ -517,6 +521,16 @@ struct FullKeyboardSettings {
         nonmutating set { defaults?.set(newValue, forKey: Key.holdSpaceDictates) }
     }
 
+    /// Settings › Labs › Swipe space to delete a word (off by default): a swipe left along the
+    /// space bar deletes the last word, one a swipe, as it passes 40 pt. A tap, a shorter slide
+    /// and a hold are unchanged. With two or more languages it takes the place of the swipe to the
+    /// next language: a swipe right still goes to the one before, round the list. Stored as
+    /// `experiments.spaceSwipeDeletesWord`.
+    var spaceSwipeDeletesWord: Bool {
+        get { defaults?.bool(forKey: Key.spaceSwipeDeletesWord) ?? false }
+        nonmutating set { defaults?.set(newValue, forKey: Key.spaceSwipeDeletesWord) }
+    }
+
     /// Settings › Labs › Numbers on row 1 (off by default): on an iPhone, 1 to 0 sit on the
     /// top-row letters and a pull straight down types them, as a docked iPad's key flicks do
     /// (`KeyboardFlicks.onPhone`); a long-press accent menu this touch opened closes for the
@@ -633,6 +647,9 @@ struct FullKeyboardSettings {
         }
         if arguments.contains(Self.holdSpaceDictatesLaunchArgument) {
             holdSpaceDictates = true
+        }
+        if arguments.contains(Self.spaceSwipeDeletesWordLaunchArgument) {
+            spaceSwipeDeletesWord = true
         }
         if arguments.contains(Self.rowOneNumbersLaunchArgument) {
             rowOneNumbers = true

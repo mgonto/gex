@@ -245,6 +245,9 @@ final class FullKeyboardEngine {
     /// Called when a hold on the space bar should dictate (`holdSpaceDictates`), as the Hex key's
     /// own hold does.
     var onHoldSpaceDictate: (() -> Void)?
+    /// Settings › Labs › Swipe space to delete a word: a swipe left along the space bar deletes
+    /// the last word (`swipesWordAway`); with two or more languages the swipe right still switches.
+    var spaceSwipeDeletesWord = false
     private(set) var layout = KeyboardLayout(width: 375)
     private(set) var layoutRevision = 0
     private var batchDepth = 0
@@ -795,7 +798,8 @@ final class FullKeyboardEngine {
         }
 
         // 2. Spacebar cursor trackpad (`moveSpaceBar`): with two or more languages a slide of
-        // 10 pt is a language swipe, and once held it moves the cursor.
+        // 10 pt is a language swipe, and once held it moves the cursor. With its Lab on, a swipe
+        // of 40 pt to the left deletes the last word.
         if touch.key.kind == .space, moveSpaceBar(&touch, id: id, to: point, time: time) {
             touches[id] = touch
             return
@@ -923,6 +927,7 @@ final class FullKeyboardEngine {
             shift.shiftUp()
             logState("shift_key")
         case .space:
+            if swipesWordAway(&touch, to: point) { break }
             if touch.isTrackpad {
                 liftTrackpad(&touch)
                 typingLog?.ui("trackpad_end", [
@@ -1041,44 +1046,6 @@ final class FullKeyboardEngine {
         autocorrect.noteDeleteAcrossCorrection(beforeDelete: before, afterDelete: typingContext)
         lastSpaceAt = nil
         didEdit()
-    }
-
-    func deleteWordBackward() {
-        commitHangulComposition()
-        retroactiveRepair.clearTransient()
-        swipedWord = nil
-        adaptiveTouch?.forget()
-        guard let before = typingContext, !before.isEmpty else {
-            deleteBackward(takesSwipeBack: false, source: "repeat_word")
-            return
-        }
-        learning?.willErase(word: AutocorrectEngine.currentToken(in: before))
-        var count = 0
-        var index = before.endIndex
-        while index > before.startIndex, before[before.index(before: index)].isWhitespace {
-            index = before.index(before: index)
-            count += 1
-        }
-        while index > before.startIndex, !before[before.index(before: index)].isWhitespace {
-            index = before.index(before: index)
-            count += 1
-        }
-        tokenTaps.removeAll()
-        let deleteCount = max(1, count)
-        typingLog?.edit("delete_word", [
-            TypingLogField("deleted", .string(String(before.suffix(deleteCount)))),
-            TypingLogField("src", .string("repeat_word")),
-        ])
-        rememberShadowDelete(before: before, count: deleteCount)
-        withOwnEdit {
-            for _ in 0..<deleteCount {
-                target.deleteBackward()
-            }
-        }
-        autocorrect.noteDeleteAcrossCorrection(beforeDelete: before, afterDelete: typingContext)
-        lastSpaceAt = nil
-        didEdit()
-        typingLog?.context("delete_word")
     }
 
     // MARK: - Typing

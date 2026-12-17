@@ -91,8 +91,8 @@ each page's title lined up with its cards' leading edge. An iPhone (compact widt
   turned on; Español types vos's verb forms and words from Argentina and Uruguay) and German
   spatial autocorrect
   (greyed, its value kept, unless Autocorrect and Spatial autocorrect are on); **Keyboard
-  layout**: Comma and period keys, Punctuation on the period key, Dvorak
-  punctuation keys, Quick accents, ABC under the
+  layout**: Comma and period keys, Swipe space to delete a word, Punctuation on the period key,
+  Dvorak punctuation keys, Quick accents, ABC under the
   emoji key, Key colors (its Color menu below the switch while it's on) and Join the
   keyboard when unfolded (only on a foldable iPhone, `FullKeyboardView.isFoldable`);
   **Typing**: Smart context autocorrect (on until turned off on 6 GB+ iPhones, where the app

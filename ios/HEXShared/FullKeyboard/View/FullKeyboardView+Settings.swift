@@ -144,6 +144,7 @@ extension FullKeyboardView {
             stripView.pullUndoEnabled = kbSettings.pullDownToUndoAutocorrect
             engine.periodPunctuation = kbSettings.periodPunctuation
             engine.holdSpaceDictates = kbSettings.holdSpaceDictates
+            engine.spaceSwipeDeletesWord = kbSettings.spaceSwipeDeletesWord
             syncEmojiShortcodes()
             let selectionEnabled = kbSettings.twoThumbSelection
             engine.trackpadSelectionState.enabled = selectionEnabled
