@@ -405,6 +405,14 @@ struct ExperimentsSettingsPage: View {
             SettingsDivider()
 
             SettingsToggleRow(
+                title: String(localized: "Swipe space to delete a word"),
+                detail: String(localized: "Swipe left on the space bar to delete the last word. With two or more languages, swipe right to switch"),
+                isOn: keyboardBinding(\.spaceSwipeDeletesWord)
+            )
+
+            SettingsDivider()
+
+            SettingsToggleRow(
                 title: String(localized: "Numbers on row 1"),
                 detail: String(localized: "Hold a top-row letter and pull straight down to type its number"),
                 isOn: keyboardBinding(\.rowOneNumbers)

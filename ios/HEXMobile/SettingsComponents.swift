@@ -464,6 +464,7 @@ enum SettingsSnapshotFixture {
         keyboard.commaPeriodKeys = on
         keyboard.noCommaKey = on
         keyboard.holdSpaceDictates = on
+        keyboard.spaceSwipeDeletesWord = on
         keyboard.quickAccents = on
         keyboard.periodPunctuation = on
         keyboard.emojiShortcodes = on

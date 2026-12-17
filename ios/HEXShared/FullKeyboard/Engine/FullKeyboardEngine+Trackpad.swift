@@ -28,13 +28,14 @@ extension FullKeyboardEngine {
         startTrackpad(&touch, id: id, hold: true, time: nil)
     }
 
-    /// A space bar touch moved to `point`: true once it's the keys' to keep (a language swipe,
-    /// or the trackpad moving the cursor), false while it may still be a tap. Only the hold
-    /// starts the trackpad, as on Apple's: a quick tap that drifted 10 pt or more used to start
-    /// it with one language and type no space (TestFlight build 56, iPhone Duo), where Apple's
-    /// types one (iOS 27.2: taps of 60 to 150 ms sliding 8 to 24 pt, slides of 40 pt in 150 ms).
+    /// A space bar touch moved to `point`: true once it's the keys' to keep (a swipe that deletes
+    /// a word, a language swipe, or the trackpad moving the cursor), false while it may still be a
+    /// tap. Only the hold starts the trackpad, as on Apple's: a quick tap that drifted 10 pt or
+    /// more used to start it with one language and type no space (TestFlight build 56, iPhone
+    /// Duo), where Apple's types one (iOS 27.2: taps of 60 to 150 ms sliding 8 to 24 pt, slides of
+    /// 40 pt in 150 ms).
     func moveSpaceBar(_ touch: inout ActiveTouch, id: Int, to point: CGPoint, time: TimeInterval?) -> Bool {
-        if touch.isLanguageSwipe { return true }
+        if swipesWordAway(&touch, to: point) || touch.isLanguageSwipe { return true }
         if !touch.isTrackpad, !touch.committed, switchesLanguage, abs(point.x - touch.startPoint.x) >= Self.trackpadActivationDistance {
             touch.isLanguageSwipe = true
             return true

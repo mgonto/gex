@@ -891,7 +891,8 @@ first language there). The layouts of the iPhone's own keyboards and preferred l
 come first ("On this iPhone"); ticking one from Automatic keeps Automatic's language beside
 it, and unticking the last goes back to Automatic. With two or more, the space bar names
 the current one ("Français", with the region only beside another French layout) and a
-quick swipe along it switches (left the next, right the one before): letters, accents
+quick swipe along it switches (left the next, right the one before; with Settings › Labs ›
+Swipe space to delete a word on, left deletes instead, under Spaces): letters, accents
 and autocorrect. English and Español chosen together are Apple's bilingual "English &
 Spanish" keyboard (`KeyboardLanguageList.layout`): both type on the first one's keys and
 long presses, so English first is QWERTY with ñ on a held n in both, Español first keeps
@@ -1640,7 +1641,23 @@ above). Settings › Labs › Hold space to dictate (off by default, `experiment
 App Group) makes that same still hold start a dictation instead of the trackpad — the hold the
 Hex key's own does — and letting go types no space, as the trackpad's does; a slide before the
 hold is still a language swipe and a tap is still a space. On an iPhone the space bar has no
-language list to fall back to, so those are the two things a hold can do. In a rollover space keeps its place: a key going down while the space bar is
+language list to fall back to, so those are the two things a hold can do.
+
+Settings › Labs › Swipe space to delete a word (off by default,
+`experiments.spaceSwipeDeletesWord`, App Group) makes a quick slide left along the space bar
+delete the last word, as SwiftKey's does (`FullKeyboardEngine.swipesWordAway`). It deletes
+while the finger still moves, once it is 40 pt left of where it came down and at least as far
+along as up or down (`languageSwipeDistance`), with the tick of delete's own slide; a shorter
+slide is still a space. One swipe is one word, counted as delete's slide counts them
+(`DeleteWordSwipe.wordLength`): the spaces and marks after a word go with it. The rest of
+the slide, a hold at its end, a key going down during it and the lift do nothing. A selection
+goes alone, an empty field is left alone with no tick, and where the host has text but shows
+none before the cursor it is one press of delete. Held still for 0.35 s first, the space bar is
+the trackpad (or dictates) and deletes nothing. With two or more languages it takes the place
+of the swipe to the next one; the swipe right still goes to the one before, round the whole
+list. The dictation bar's space bar, whose slide moves the cursor at once, has no such swipe.
+
+In a rollover space keeps its place: a key going down while the space bar is
 still held types the space first, as a held letter's does. The
 full keyboard's trackpad moves as Apple's does (black box, iOS 27.2): the finger drags a
 point through the text at the text's own scale, in two dimensions, and the cursor goes to

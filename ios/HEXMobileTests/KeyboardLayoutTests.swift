@@ -4140,6 +4140,20 @@ final class FullKeyboardSettingsTests: XCTestCase {
         XCTAssertEqual(defaults.object(forKey: "experiments.holdSpaceDictates") as? Bool, true)
     }
 
+    /// Settings › Labs › Swipe space to delete a word is off by default, keeps its App Group key
+    /// (`experiments.spaceSwipeDeletesWord`), and `--experiment-space-swipe-deletes-word` turns it on.
+    func testSpaceSwipeDeletesWordIsOffByDefault() throws {
+        let suite = "FullKeyboardSettingsTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = FullKeyboardSettings(defaults: defaults)
+        XCTAssertFalse(settings.spaceSwipeDeletesWord)
+        XCTAssertFalse(FullKeyboardSettings(defaults: nil).spaceSwipeDeletesWord, "without the App Group")
+        settings.applyLaunchArguments(["HEX", FullKeyboardSettings.spaceSwipeDeletesWordLaunchArgument])
+        XCTAssertTrue(settings.spaceSwipeDeletesWord)
+        XCTAssertEqual(defaults.object(forKey: "experiments.spaceSwipeDeletesWord") as? Bool, true)
+    }
+
     /// Settings › Labs › Dvorak punctuation keys is off by default, keeps its App Group
     /// key, and `--experiment-dvorak-punctuation` turns it on.
     func testDvorakPunctuationIsOffByDefault() throws {

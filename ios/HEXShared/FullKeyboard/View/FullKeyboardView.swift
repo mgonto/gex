@@ -349,6 +349,7 @@ final class FullKeyboardView: UIView {
             stripView.pullUndoEnabled = initialSettings.pullDownToUndoAutocorrect
             engine.periodPunctuation = initialSettings.periodPunctuation
             engine.holdSpaceDictates = initialSettings.holdSpaceDictates
+            engine.spaceSwipeDeletesWord = initialSettings.spaceSwipeDeletesWord
             syncEmojiShortcodes()
             hidesWordSuggestions = initialSettings.hideWordSuggestions
             syncHexPlacement()
