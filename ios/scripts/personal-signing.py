@@ -24,13 +24,17 @@ for anyone else. This rewrites them in place for a personal build:
   files no reports with Hex's own. Delete that file to have it back;
 - with `--name`, the name iOS shows (`CFBundleDisplayName` in `project.yml`): the app and its
   widgets are listed as `<name>`, the keyboard as `<name> Keyboard`. Without it they stay
-  "Hex" and "Hex Keyboard". The app's own text says Hex either way.
+  "Hex" and "Hex Keyboard". The app's instructions for iOS Settings (`SETTINGS_PATHS`: "Add
+  New Keyboard › Hex", "Settings › Apps › Hex › Keyboards"…) and their translations in the
+  String Catalog get the same name, so they still match what Settings lists. The rest of
+  the app's text says Hex either way.
 
 The result is a separate app with its own settings beside any other Hex. Keep the changes out
 of pull requests: `--undo` puts the tracked files back (`git checkout`).
 """
 
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -52,6 +56,29 @@ FILES = [
     "HEXShared/KeyboardParakeetSettings.swift",
 ]
 
+# What the app says about finding itself in iOS Settings: "Hex" there is the name iOS lists,
+# which `--name` changes. Each is a whole string, as written in Swift and as its key in the
+# String Catalog.
+SETTINGS_PATHS = [
+    "Hex Keyboard",
+    "Keyboards  ›  Hex Keyboard  ›  Allow Full Access",
+    "General  ›  Keyboard  ›  Keyboards  ›  Add New Keyboard  ›  Hex",
+    "Add the Hex keyboard in Settings.",
+    "Allow Speech Recognition for Hex in Settings. It runs on this iPhone.",
+    "For automatic capture and Universal Clipboard, choose Settings › Apps › Hex › Paste from Other Apps › Allow.",
+    "Settings › Apps › Hex › Paste from Other Apps › Allow",
+    "To paste without being asked, go to Settings, Apps, Hex, Paste from Other Apps, and choose Allow.",
+    "Settings › Apps › Hex › Keyboards",
+    "Settings, Apps, Hex, Keyboards",
+    "Allow Full Access in Settings › Hex to save copies automatically.",
+    "Allow paste in Settings › Hex to save copies automatically, including Universal Clipboard.",
+]
+# Text that looks like one of those and is not: a warning names anything else that does.
+NOT_A_PATH = {"Warm Hex Keyboard"}
+LOOKS_LIKE_A_PATH = r"›\s*Hex\b(?! key)|, Hex,|\bHex Keyboard\b|\bHex (?:keyboard )?in Settings"
+SOURCES = ("HEXMobile", "HEXShared", "HEXKeyboard", "HEXWidgets")
+CATALOG = "HEXMobile/Localizable.xcstrings"
+
 
 def fail(message: str) -> None:
     sys.exit(f"personal-signing: {message}")
@@ -64,11 +91,78 @@ def replace(text: str, pattern: str, replacement: str, name: str, least: int = 1
     return out
 
 
+def warn(message: str) -> None:
+    print(("::warning title=personal-signing::" if os.environ.get("GITHUB_ACTIONS") else "personal-signing: warning: ") + message)
+
+
+def named(text: str, shown: str) -> str:
+    return re.sub(r"\bHex\b", lambda match: shown, text)
+
+
+def literal(text: str) -> str:
+    return '"' + text + '"'
+
+
+def swift_files() -> list:
+    return sorted(path for folder in SOURCES for path in (IOS / folder).rglob("*.swift"))
+
+
+def name_settings_paths(shown: str) -> None:
+    """Puts `shown` where SETTINGS_PATHS say Hex: in the Swift sources, and in the String
+    Catalog's keys and translations, so a translated iPhone still finds its translation.
+    A string that is gone is a warning, not a failure: the build then says Hex there."""
+    found = set()
+    for path in swift_files():
+        text = changed = path.read_text(encoding="utf-8")
+        for phrase in SETTINGS_PATHS:
+            if literal(phrase) in changed:
+                found.add(phrase)
+                changed = changed.replace(literal(phrase), literal(named(phrase, shown)))
+        if changed != text:
+            path.write_text(changed, encoding="utf-8")
+        for line in changed.splitlines():
+            if not line.lstrip().startswith("//"):
+                for left in re.findall(r'"((?:[^"\\]|\\.)*)"', line):
+                    if re.search(LOOKS_LIKE_A_PATH, left) and left not in NOT_A_PATH:
+                        warn(f"{path.relative_to(IOS)} still sends people to Hex in Settings: {left!r}. Add it to SETTINGS_PATHS.")
+    for phrase in SETTINGS_PATHS:
+        if phrase not in found:
+            warn(f"the app no longer says {phrase!r}: drop or update it in SETTINGS_PATHS.")
+
+    def rename(value):
+        if isinstance(value, dict):
+            return {key: named(item, shown) if key == "value" and isinstance(item, str) else rename(item) for key, item in value.items()}
+        return [rename(item) for item in value] if isinstance(value, list) else value
+
+    catalog = IOS / CATALOG
+    document = json.loads(catalog.read_text(encoding="utf-8"))
+    strings = {}
+    for key, entry in document.get("strings", {}).items():
+        if key in found:
+            key, entry = named(key, shown), rename(entry)
+        strings[key] = entry
+    document["strings"] = strings
+    catalog.write_text(json.dumps(document, ensure_ascii=False, indent=2, separators=(",", " : ")) + "\n", encoding="utf-8")
+
+
+def undo() -> None:
+    files = list(FILES)
+    # A quoted name in project.yml is `--name`'s: put back what it renamed too.
+    was = re.search(r'^ +CFBundleDisplayName: "((?:[^"\\]|\\.)*)"$', (IOS / "project.yml").read_text(encoding="utf-8"), re.MULTILINE)
+    if was:
+        shown = json.loads('"' + was.group(1) + '"')
+        renamed = [literal(named(phrase, shown)) for phrase in SETTINGS_PATHS]
+        files += [str(path.relative_to(IOS)) for path in swift_files()
+                  if str(path.relative_to(IOS)) not in files and any(text in path.read_text(encoding="utf-8") for text in renamed)]
+        files.append(CATALOG)
+    subprocess.run(["git", "checkout", "--", *files], cwd=IOS, check=True)
+    print("Put back: " + ", ".join(files))
+
+
 def main() -> None:
     args = sys.argv[1:]
     if args == ["--undo"]:
-        subprocess.run(["git", "checkout", "--", *FILES], cwd=IOS, check=True)
-        print("Put back: " + ", ".join(FILES))
+        undo()
         return
     usage = "usage: personal-signing.py <TEAM_ID> <bundle prefix> | <TEAM_ID> --app-id <bundle identifier> [--name <app name>] | --undo"
     shown = None
@@ -126,6 +220,8 @@ def main() -> None:
 
     for name, text in texts.items():
         (IOS / name).write_text(text)
+    if shown:
+        name_settings_paths(shown)
     print(f"Team {team}, bundle identifiers {app}…, App Group {group}, URL scheme {scheme}" + (f", listed as {shown}." if shown else "."))
     feedback = IOS / FEEDBACK
     if not feedback.exists():

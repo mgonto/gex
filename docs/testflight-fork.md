@@ -48,9 +48,21 @@ log subsystems, the `.hexwords` file type and two Darwin notification names.
 
 `--name` rewrites the three `CFBundleDisplayName`s in `ios/project.yml`: what the Home
 Screen, Settings and the keyboard list call the app and its keyboard. Without it they are
-upstream's "Hex" and "Hex Keyboard", which is how build 9.0.0 (501) was installed. The app's
-own text is not rewritten: onboarding and a few tips still say where to find "Hex" and "Hex
-Keyboard" in Settings.
+upstream's "Hex" and "Hex Keyboard", which is how build 9.0.0 (501) was installed.
+
+It also puts the name into what the app says about finding itself in iOS Settings, so the
+instructions match what Settings lists: the two "Hex Keyboard" rows of setup, "Add New
+Keyboard › Hex", "Settings › Apps › Hex › Keyboards", the Paste from Other Apps and Full
+Access tips, and the Speech Recognition message. The script holds that list
+(`SETTINGS_PATHS`, twelve strings), rewrites each in the Swift sources and renames its key
+and translations in `ios/HEXMobile/Localizable.xcstrings`, so a translated iPhone still gets
+its translation. Everything else the app says still calls it Hex: "Open Hex", "Hex key",
+What's New, the Shortcuts action "Warm Hex Keyboard".
+
+When upstream rewords one of those strings, the build does not fail: the script prints a
+warning (an annotation on the GitHub run) naming the string it no longer finds, or a new one
+that sends people to "Hex" in Settings, and that one instruction says Hex until
+`SETTINGS_PATHS` is brought up to date.
 
 **Send feedback is left out** of the fork's builds: `personal-signing.py` writes an empty
 Bellhop key, so testers' reports never land in Hex's own Bellhop workspace.
@@ -336,8 +348,10 @@ submits its own.
   only `dev`.
 - **Upstream merges** can conflict in the four upstream files this changes:
   `release-ios.yml` (its `if:`), `scripts/audit-ios-privacy.py` (`HEX_IOS_BUNDLE_ID`, Hex's
-  identifiers by default), `ios/scripts/personal-signing.py` (`--app-id`, `--name`, the gate's app) and
-  `ios/ci_scripts/ci_post_clone.sh` (the rewrite for another team). Renaming the repository
+  identifiers by default), `ios/scripts/personal-signing.py` (`--app-id`, `--name`, the gate's
+  app) and `ios/ci_scripts/ci_post_clone.sh` (the rewrite for another team). After a merge,
+  read the next run's warnings for Settings instructions upstream reworded
+  (`SETTINGS_PATHS`). Renaming the repository
   needs the GitHub workflow's `github.repository` guard changed, and Xcode Cloud's access
   given again.
 
