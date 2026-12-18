@@ -635,7 +635,8 @@ taps: Learn how I type's per-letter tap averages and Adaptive touch's personal c
     window is on (`KeyboardPosture.current`: under 600 pt on its short side is the cover
     screen), so there is nothing in between: a half-open iPhone is whichever screen iOS
     shows the keyboard on, `unfolded` while the inner screen is lit, at any angle. The
-    place follows the posture as it changes (`FullKeyboardView.syncPosture`). Half-open
+    place follows the posture as it changes (`FullKeyboardView.syncPosture`). In the
+    simulator a hinge at 90° keeps the inner screen lit and the keys unfolded; half-open
     is unverified on an iPhone.
   - **Learn how I type:** the journal keeps each place's taps apart (`placeKeys` in
     `typing-journal.json`, written only once a place has taps, so the file of an iPhone

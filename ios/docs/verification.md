@@ -358,7 +358,10 @@ What the simulator proves and what only a physical iPhone can.
   is written as before; Adaptive touch's file for each place (started from the shared
   one, which stays byte for byte, and dropped by a reset) and its in-memory averages
   without Full Access; and that a swipe reads the drawn keys with its switch off and the
-  learned centres with it on, where a path through them reads as its word. Neither
+  learned centres with it on, where a path through them reads as its word. In the iPhone
+  Duo simulator (iOS 27.3) both rows show in Labs, and with both on the keyboard preview
+  goes from the cover screen to the inner screen and back; a hinge at 90° keeps the inner
+  screen, so it learns as unfolded. Neither
   switch has been tried on an iPhone, folded, unfolded or half-open, and whether a swipe
   reads better against learned centres is unmeasured.
 - **Typing gate (`scripts/typing-gate.py`):** two launches give the same outputs input for
