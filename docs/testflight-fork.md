@@ -196,10 +196,11 @@ tab, or `gh workflow run testflight-external.yml -R mgonto/gontex --ref dev`; it
 4. Asks App Store Connect for the app, checks the group is external, and picks the build number.
 5. Archives the `HEXMobile` scheme (Release), signed automatically with the API key. The
    Release build runs the privacy gate; the workflow runs it once more on the archived app.
-6. Exports the `.ipa` for App Store Connect and uploads it with `altool`.
+6. Makes a distribution certificate and App Store profiles for this run, exports the `.ipa`
+   signed with them, and uploads it with `altool`.
 7. Waits for Apple to process the build (up to 40 minutes), sets **What to Test** to the
    commit message, sends the build to Beta App Review when it needs it, and adds it to the group.
-8. Revokes the development certificate Xcode made on the runner, and deletes the key file.
+8. Revokes the certificates made on the runner, deletes this run's profiles and the key files.
 
 **Version and build number.** The version is `MARKETING_VERSION` in `ios/project.yml` (9.0.0),
 unless the `IOS_MARKETING_VERSION` variable names another. The build number is
@@ -219,11 +220,12 @@ half an hour ("The job was not acquired by Runner of type hosted").
 - **One registered device** on the team. Xcode signs the archive with a development profile,
   and Apple makes none for a team with no device.
 - **API key**: Users and Access › Integrations › App Store Connect API › Team Keys, role
-  **Admin**. Note the Issuer ID (above the list) and the Key ID, and download the `.p8`
-  (once only). Admin because Xcode makes the development certificate and the profiles with
-  it, and signs the upload with the team's cloud-managed distribution certificate, which
-  Apple documents for Admin keys. App Manager covers the upload and the TestFlight calls and
-  may be enough; that is untested. An Individual key has no issuer and does not work here.
+  **Admin** or **App Manager**. Note the Issuer ID (above the list) and the Key ID, and
+  download the `.p8` (once only). Xcode makes the development certificate and its profiles
+  with the key, and the workflow makes the distribution certificate and the App Store
+  profiles with it, then uploads and makes the TestFlight calls. The key needs no access to
+  the team's cloud-managed distribution certificate, which Apple gives Admin keys only. An
+  Individual key has no issuer and does not work here.
 - **Secrets** (Settings › Secrets and variables › Actions):
 
   | Secret | Value |
@@ -250,15 +252,29 @@ on for the fork.
 
 ### Signing
 
-Xcode signs everything itself, with the API key (`-allowProvisioningUpdates` and the
-`-authenticationKey…` flags on both `xcodebuild archive` and `-exportArchive`). No
-certificate, provisioning profile or `match` repository is stored anywhere: the three secrets
-are all there is to keep, and revoking the key in App Store Connect cuts the workflow off.
-The archive is signed with a development certificate Xcode creates on the runner; the export
-re-signs with the team's cloud-managed distribution certificate, whose private key never
-leaves Apple. The runner is thrown away after the job, so that development certificate's key
-is lost with it: the last step revokes exactly that certificate (matched by serial number,
-development certificates only), or they would pile up in the account, one per run.
+Every run makes what it signs with and removes it again. No certificate, provisioning
+profile or `match` repository is stored anywhere: the three secrets are all there is to keep,
+and revoking the key in App Store Connect cuts the workflow off.
+
+- **Archive**: Xcode signs with the API key (`-allowProvisioningUpdates` and the
+  `-authenticationKey…` flags), with a development certificate it creates on the runner.
+- **Export**: `asc.py distribution-signing` makes an RSA key on the runner, asks App Store
+  Connect for a distribution certificate of it and for one App Store profile per bundle
+  identifier in the archive (the app and each extension), and writes export options for
+  manual signing that name them. The step puts the certificate in a keychain of its own and
+  the profiles where Xcode looks, and `xcodebuild -exportArchive` re-signs with them.
+- **The last step**, which always runs, deletes those profiles and revokes that distribution
+  certificate (`asc.py remove-distribution-signing`, from the list the Export step kept),
+  and revokes the development certificate (matched by serial number, development
+  certificates only). The runner is thrown away after the job and the keys with it, so
+  otherwise both would pile up in the account, one per run. Builds already uploaded are not
+  affected by revoking the certificate that signed them.
+
+Xcode's own way to sign the export is the team's cloud-managed distribution certificate.
+It takes an Admin key: the run of 18 December 2026 was refused it ("Cloud signing permission
+error"). A team holds only a few distribution certificates at a time, and a run whose runner
+dies before the last step leaves one behind, with profiles named `TestFlight workflow <run>
+…`: revoke it under Certificates, Identifiers & Profiles.
 
 The job uses no cache and no action but `actions/checkout`, and its helper
 (`.github/testflight/asc.py`, tested by `test_asc.py`) needs only Python's standard library
@@ -277,7 +293,9 @@ and macOS's `openssl`, so nothing is installed while the key is in reach.
 | Archive | Swift errors in code that builds on a Mac (a `@Sendable` closure, an `@escaping` parameter) | An Xcode older than 27: the runner, or `IOS_XCODE_VERSION`. |
 | Archive | `cannot execute tool 'metal' due to missing Metal Toolchain` | The selected Xcode has no Metal toolchain: the Install the Metal toolchain step did not download it. |
 | Archive | `AssertionError` from `audit-ios-privacy.py` | The privacy gate: research code in the public app, or an identifier it does not expect. |
-| Export | cloud signing permission error | The key's role cannot use the cloud-managed distribution certificate: use Admin. |
+| Export | did not make a distribution certificate | The key's role may not make certificates (use App Manager or Admin), or the team already holds as many distribution certificates as Apple allows: revoke one nobody uses. |
+| Export | did not make an App Store profile for … | Apple's message says why: usually a capability or the App Group missing on that App ID. |
+| Export | `0 valid identities found`, then no signing certificate "Apple Distribution" | The new certificate is not trusted on the runner: Apple's intermediate certificate is missing from the image. |
 | Upload | `ERROR ITMS-…` | Apple refused the build; the message says why. |
 | Give the build… | did not take build … for Beta App Review | Test Information is incomplete. |
 
@@ -300,8 +318,8 @@ submits its own.
   at "Hex's own identity is still in the project".
 - **The bundle identifier must not contain "research"**: the privacy gate rejects the word in
   any string of the public app.
-- **The GitHub workflow's key is an Admin key.** Anyone who can push a branch with a workflow
-  can read repository secrets. To narrow that, keep the secrets in an environment that admits
+- **The GitHub workflow's key can make certificates and upload builds.** Anyone who can push
+  a branch with a workflow can read repository secrets. To narrow that, keep the secrets in an environment that admits
   only `dev`.
 - **Upstream merges** can conflict in the four upstream files this changes:
   `release-ios.yml` (its `if:`), `scripts/audit-ios-privacy.py` (`HEX_IOS_BUNDLE_ID`, Hex's
