@@ -10,9 +10,14 @@ fi
 command -v xcodegen >/dev/null || brew install xcodegen
 # A fork's own Xcode Cloud (docs/testflight-fork.md) builds for another team than Hex's, and
 # its workflow names that team and the fork's app. Signing for them is the rewrite a fork runs
-# on a Mac, made here in Apple's clone, where nothing is committed.
+# on a Mac, made here in Apple's clone, where nothing is committed. IOS_DISPLAY_NAME, an
+# environment variable of the fork's workflow, is the name iOS shows for its app.
 if [ "${CI_TEAM_ID:-5NZ4Q7NXJ4}" != 5NZ4Q7NXJ4 ]; then
-  python3 scripts/personal-signing.py "$CI_TEAM_ID" --app-id "$CI_BUNDLE_ID"
+  if [ -n "${IOS_DISPLAY_NAME:-}" ]; then
+    python3 scripts/personal-signing.py "$CI_TEAM_ID" --app-id "$CI_BUNDLE_ID" --name "$IOS_DISPLAY_NAME"
+  else
+    python3 scripts/personal-signing.py "$CI_TEAM_ID" --app-id "$CI_BUNDLE_ID"
+  fi
 fi
 # An App Store build is tagged ios-beta-appstore-<version> (e.g. ios-beta-appstore-0.2.1):
 # it is stamped with that version, while the repo and TestFlight stay on project.yml's.

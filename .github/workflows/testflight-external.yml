@@ -41,6 +41,8 @@ env:
   # The app's bundle identifier. The keyboard is <id>.keyboard, the widgets <id>.widgets,
   # the App Group group.<id>.
   IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.gonto.gex' }}
+  # The name iOS shows for the app and its widgets; the keyboard is "<name> Keyboard".
+  IOS_DISPLAY_NAME: ${{ vars.IOS_DISPLAY_NAME || 'Gontex' }}
   TESTFLIGHT_EXTERNAL_GROUP: ${{ vars.TESTFLIGHT_EXTERNAL_GROUP || 'External' }}
   # Optional: a marketing version other than ios/project.yml's, and an exact Xcode (27.2).
   IOS_MARKETING_VERSION: ${{ vars.IOS_MARKETING_VERSION }}
@@ -175,7 +177,7 @@ jobs:
           xcodegen --version
           # Also writes an empty Bellhop key: Send feedback is left out, so a fork's build
           # files no reports with Hex's own.
-          python3 ios/scripts/personal-signing.py "$APPLE_TEAM_ID" --app-id "$IOS_BUNDLE_ID"
+          python3 ios/scripts/personal-signing.py "$APPLE_TEAM_ID" --app-id "$IOS_BUNDLE_ID" --name "$IOS_DISPLAY_NAME"
           sh ios/ci_scripts/ci_post_clone.sh
           if grep -nE '5NZ4Q7NXJ4|PRODUCT_BUNDLE_IDENTIFIER = "?anomaly\.hex|group\.anomaly\.hex' \
             ios/HEXMobile.xcodeproj/project.pbxproj ios/HEXMobile/HEXMobile.entitlements ios/HEXKeyboard/HEXKeyboard.entitlements; then
@@ -253,6 +255,13 @@ jobs:
             echo "::error title=The archive is not the build that was asked for::It is \"$got\", not \"$want\"."
             exit 1
           fi
+          for app in "$archive"/Products/Applications/*.app; do
+            shown=$(property "$app/Info.plist" CFBundleDisplayName)
+            if [ "$shown" != "$IOS_DISPLAY_NAME" ]; then
+              echo "::error title=The archive has another name::iOS would list the app as \"$shown\", not \"$IOS_DISPLAY_NAME\"."
+              exit 1
+            fi
+          done
           for extension in "$archive"/Products/Applications/*.app/PlugIns/*.appex; do
             identifier=$(property "$extension/Info.plist" CFBundleIdentifier)
             number=$(property "$extension/Info.plist" CFBundleVersion)

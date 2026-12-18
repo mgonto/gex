@@ -26,12 +26,14 @@ created: [Create the workflow](#create-the-workflow).
 | Keyboard extension | `com.gonto.gex.keyboard` | derived: `<IOS_BUNDLE_ID>.keyboard` |
 | Widgets extension | `com.gonto.gex.widgets` | derived: `<IOS_BUNDLE_ID>.widgets` |
 | App Group | `group.com.gonto.gex` | derived: `group.<IOS_BUNDLE_ID>` |
+| Name iOS shows | **Gontex** for the app and its widgets, **Gontex Keyboard** for the keyboard | `IOS_DISPLAY_NAME` (the keyboard is `<name> Keyboard`) |
 | External TestFlight group | `External` | `TESTFLIGHT_EXTERNAL_GROUP` |
 
 The repository keeps Hex's own identity. Each build writes the fork's into its own checkout
-with `ios/scripts/personal-signing.py <team> --app-id <bundle id>`, and commits none of it:
-Xcode Cloud takes the team and the bundle identifier from its workflow, the GitHub workflow
-from the variables above (the values in the table are its defaults).
+with `ios/scripts/personal-signing.py <team> --app-id <bundle id> --name <name>`, and commits
+none of it: Xcode Cloud takes the team and the bundle identifier from its workflow and the
+name from the workflow's `IOS_DISPLAY_NAME` environment variable, the GitHub workflow from
+the variables above (the values in the table are its defaults).
 `com.gonto.gex.research` and `com.gonto.gex.research.keyboard` are the research targets'
 identifiers. Neither way builds or ships those.
 
@@ -43,6 +45,12 @@ also the Keychain group Remote transcription's key is kept in), and the URL sche
 keyboard opens the app with (`hex-dictation-com-gonto-gex`). The widgets extension has no
 entitlements and reads no App Group. Left as upstream's, and harmless: the widget kind, the
 log subsystems, the `.hexwords` file type and two Darwin notification names.
+
+`--name` rewrites the three `CFBundleDisplayName`s in `ios/project.yml`: what the Home
+Screen, Settings and the keyboard list call the app and its keyboard. Without it they are
+upstream's "Hex" and "Hex Keyboard", which is how build 9.0.0 (501) was installed. The app's
+own text is not rewritten: onboarding and a few tips still say where to find "Hex" and "Hex
+Keyboard" in Settings.
 
 **Send feedback is left out** of the fork's builds: `personal-signing.py` writes an empty
 Bellhop key, so testers' reports never land in Hex's own Bellhop workspace.
@@ -68,7 +76,8 @@ Both ways need these, once:
 
 1. Xcode Cloud clones the pushed commit and runs `ios/ci_scripts/ci_post_clone.sh`. The
    workflow's team is not Hex's, so the script signs the clone for the fork
-   (`personal-signing.py "$CI_TEAM_ID" --app-id "$CI_BUNDLE_ID"`, both from Xcode Cloud),
+   (`personal-signing.py "$CI_TEAM_ID" --app-id "$CI_BUNDLE_ID"`, both from Xcode Cloud,
+   and `--name "$IOS_DISPLAY_NAME"` when the workflow sets that variable),
    then prepares the project as upstream's does: XcodeGen, the checked-in package pins,
    package resolution. For Hex's own team, and outside Xcode Cloud, it rewrites nothing.
 2. It archives the `HEXMobile` scheme (Release) and signs it itself: no certificate, profile
@@ -101,7 +110,7 @@ Account of team `VTRRB2X9S3` (Account Holder or Admin); you can sign in to GitHu
    ```sh
    git clone https://github.com/mgonto/gontex.git ~/gontex-xcode-cloud
    cd ~/gontex-xcode-cloud/ios
-   python3 scripts/personal-signing.py VTRRB2X9S3 --app-id com.gonto.gex
+   python3 scripts/personal-signing.py VTRRB2X9S3 --app-id com.gonto.gex --name Gontex
    sh ci_scripts/ci_post_clone.sh
    open HEXMobile.xcodeproj
    ```
@@ -114,7 +123,8 @@ Account of team `VTRRB2X9S3` (Account Holder or Admin); you can sign in to GitHu
      for a build that can go to external testers).
    - **Environment**: Xcode Version **Latest Release** (27.3 in December 2026). The code
      needs Xcode 27's SDK, whatever `xcodeVersion` in `ios/project.yml` says. Tick **Clean**
-     (required for external testers).
+     (required for external testers). Under **Environment Variables**, add `IOS_DISPLAY_NAME`
+     with the value `Gontex`: without it the build is installed as "Hex".
    - **Start Conditions**: keep **Branch Changes** with Source Branch **Custom Branches** ›
      `dev`, and leave Files and Folders as it is. Delete a **Pull Request Changes** condition
      if there is one, or every pull request would reach the testers.
@@ -193,7 +203,8 @@ tab, or `gh workflow run testflight-external.yml -R mgonto/gontex --ref dev`; it
 2. Selects the newest Xcode 27 on the runner, and downloads its Metal toolchain when the
    image lacks it.
 3. Writes the fork's identity into the checkout (`personal-signing.py <team> --app-id
-   <bundle id>`), then prepares the project with `ios/ci_scripts/ci_post_clone.sh`.
+   <bundle id> --name <name>`), then prepares the project with
+   `ios/ci_scripts/ci_post_clone.sh`. The Archive step checks the archived app has that name.
 4. Asks App Store Connect for the app, checks the group is external, and picks the build number.
 5. Archives the `HEXMobile` scheme (Release), signed automatically with the API key. The
    Release build runs the privacy gate; the workflow runs it once more on the archived app.
@@ -241,8 +252,9 @@ half an hour ("The job was not acquired by Runner of type hosted").
   gh secret set APP_STORE_CONNECT_API_KEY_P8 -R mgonto/gontex < AuthKey_<KEY_ID>.p8
   ```
 
-- **Variables**, all optional: `APPLE_TEAM_ID`, `IOS_BUNDLE_ID` and `TESTFLIGHT_EXTERNAL_GROUP`
-  (defaults above), `IOS_MARKETING_VERSION` (default: `ios/project.yml`'s), `IOS_XCODE_VERSION`
+- **Variables**, all optional: `APPLE_TEAM_ID`, `IOS_BUNDLE_ID`, `IOS_DISPLAY_NAME` and
+  `TESTFLIGHT_EXTERNAL_GROUP` (defaults above), `IOS_MARKETING_VERSION` (default:
+  `ios/project.yml`'s), `IOS_XCODE_VERSION`
   (an exact Xcode on the runner, like `27.2`; default: the newest 27.x).
 
 Xcode Cloud needs none of this; the key and the secrets stay for this workflow. The key is
@@ -324,7 +336,7 @@ submits its own.
   only `dev`.
 - **Upstream merges** can conflict in the four upstream files this changes:
   `release-ios.yml` (its `if:`), `scripts/audit-ios-privacy.py` (`HEX_IOS_BUNDLE_ID`, Hex's
-  identifiers by default), `ios/scripts/personal-signing.py` (`--app-id`, the gate's app) and
+  identifiers by default), `ios/scripts/personal-signing.py` (`--app-id`, `--name`, the gate's app) and
   `ios/ci_scripts/ci_post_clone.sh` (the rewrite for another team). Renaming the repository
   needs the GitHub workflow's `github.repository` guard changed, and Xcode Cloud's access
   given again.
