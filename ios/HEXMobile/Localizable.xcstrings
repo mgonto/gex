@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "No opening ¿ and ¡" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不写开头的 ¿ 和 ¡"
+          }
+        }
+      }
+    },
+    "Dictation in Spanish keeps only the closing ? and !, in every style" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "西班牙语听写在所有风格下只保留结尾的 ? 和 !"
+          }
+        }
+      }
+    },
     "Swipe space to delete a word" : {
       "localizations" : {
         "zh-Hans" : {

@@ -252,6 +252,17 @@ struct ExperimentsSettingsPage: View {
                 SettingsDivider()
                 signatureTextRow
             }
+
+            SettingsDivider()
+
+            SettingsToggleRow(
+                title: String(localized: "No opening ¿ and ¡"),
+                detail: String(localized: "Dictation in Spanish keeps only the closing ? and !, in every style"),
+                isOn: toggleBinding(
+                    { NoOpeningMarksSettings().isEnabled },
+                    { NoOpeningMarksSettings().isEnabled = $0 }
+                )
+            )
         }
     }
 

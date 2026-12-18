@@ -1571,6 +1571,26 @@ final class SpokenCleanupRulesTests: XCTestCase {
         XCTAssertTrue(casual.hasSuffix("i just got home. are you free tomorrow?"), casual)
     }
 
+    /// Labs › No opening ¿ and ¡: every style, Verbatim included, writes Spanish's questions and
+    /// exclamations with the closing mark only, and keeps them while the lab is off.
+    @MainActor
+    func testNoOpeningMarksDropsThemInEveryStyle() async {
+        let spoken = "¡Hola! ¿Cómo estás? Bien, ¿y vos?"
+        for style in DictationStyle.allCases {
+            let kept = await DictationPipeline(style: style, language: "es-AR", cleanupTagger: false)
+                .run(spoken).formatted
+            let dropped = await DictationPipeline(
+                style: style, language: "es-AR", cleanupTagger: false, noOpeningMarks: true
+            ).run(spoken).formatted
+            XCTAssertEqual(dropped, DictationPipeline.withoutOpeningMarks(kept), "\(style)")
+            XCTAssertFalse(dropped.contains("¿") || dropped.contains("¡"), "\(style): \(dropped)")
+        }
+        XCTAssertEqual(DictationPipeline.withoutOpeningMarks("¡Hola! ¿Cómo estás?"), "Hola! Cómo estás?")
+        let verbatim = await DictationPipeline(style: .verbatim, language: "es-AR", noOpeningMarks: true)
+            .run(spoken).formatted
+        XCTAssertEqual(verbatim, "Hola! Cómo estás? Bien, y vos?")
+    }
+
     /// Casual texts: sentences may start lowercase, "I" is "i", an opening interjection loses
     /// its comma, and a short message its final full stop. Acronyms, names inside a sentence
     /// and words with inner capitals keep their case.

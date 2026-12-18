@@ -83,7 +83,8 @@ each page's title lined up with its cards' leading edge. An iPhone (compact widt
   [`dictation.md`](dictation.md#remote-transcription-settings--labs--remote-transcription));
   **Output**: Signature (below the switch while it's on, its one line, at most 200 characters,
   empty appending nothing; on, every normal dictation in the app and in the keyboard ends with
-  it on a line of its own, and one it already ends with is not added twice);
+  it on a line of its own, and one it already ends with is not added twice) and No opening
+  ¿ and ¡ (dictation in every style drops Spanish's opening marks and keeps the closing ones);
   **Languages**: Hinglish (Hindi in Latin letters), Greeklish (Greek in Latin letters),
   Korean keyboard (두벌식), Swipe typing in more languages (on until turned off), Swipe in all
   languages (off until turned on; a swipe reads every chosen language that swipes, and the

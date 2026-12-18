@@ -102,6 +102,16 @@ sentences lowercase anyway. Pick Polished for capitals." (TestFlight build 149 r
 switch as broken; the style can change from the Hex key's style menu without a visit to
 Settings).
 
+## No opening ¿ and ¡ (Settings › Labs › Output)
+
+Off by default. On, the pipeline's last step takes every "¿" and "¡" out of what dictation
+writes, in every style, Verbatim included, on every path, so Spanish reads as people text it
+("Cómo estás?", "Qué bueno!"). The closing marks stay. It doesn't check the language: only
+Spanish writes those marks, and a dictation in another language can hold a Spanish sentence
+(`NoOpeningMarksSettings`, App Group key `experiments.noOpeningMarks`;
+`DictationPipeline.withoutOpeningMarks`). It also takes out one asked for by name with Spoken
+punctuation ("abrir signo de interrogación"). Typing on the keys is unchanged.
+
 ## French spacing (every style but Verbatim)
 
 Dictation in French, or translated
