@@ -6,7 +6,9 @@ holds the API key. docs/testflight-fork.md is the guide.
 
     asc.py key --out <file>              the .p8 from APP_STORE_CONNECT_API_KEY_P8, checked
     asc.py preflight ...                 the app, the external group, the build number to use
+    asc.py distribution-signing ...      a certificate and App Store profiles to sign this upload with
     asc.py distribute ...                processing, What to Test, Beta App Review, the group
+    asc.py remove-distribution-signing   that certificate and those profiles, removed again
     asc.py revoke-runner-certificates    the development certificates this runner made
     asc.py what-to-test [--commit <sha>] What to Test for the commit message on standard input
 
@@ -22,6 +24,7 @@ import argparse
 import base64
 import json
 import os
+import plistlib
 import re
 import ssl
 import subprocess
@@ -337,6 +340,131 @@ def review_information_gaps(client: Client, app_id: str) -> list:
     return gaps
 
 
+# ---- Signing the upload ----------------------------------------------------------------
+
+
+def archived_bundle_ids(archive: str) -> list:
+    """Bundle identifiers of the archived app and of each extension in it: every one needs a profile."""
+    found = []
+    for folder, names, _ in os.walk(os.path.join(archive, "Products", "Applications")):
+        names.sort()
+        for name in names:
+            if name.endswith((".app", ".appex")):
+                try:
+                    with open(os.path.join(folder, name, "Info.plist"), "rb") as file:
+                        identifier = plistlib.load(file).get("CFBundleIdentifier")
+                except (OSError, ValueError) as error:
+                    raise Failure(f"Could not read {name}'s Info.plist in the archive ({error}).") from error
+                if identifier and identifier not in found:
+                    found.append(identifier)
+    if not found:
+        raise Failure(f"The archive at {archive} has no app in Products/Applications.")
+    return found
+
+
+def certificate_request(directory: str) -> str:
+    """A new RSA key in `directory` (owner-only), and the request for a certificate of it."""
+    key, request = os.path.join(directory, "distribution.key"), os.path.join(directory, "distribution.csr")
+    os.close(os.open(key, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
+    for command in (["genrsa", "-out", key, "2048"], ["req", "-new", "-key", key, "-subj", "/CN=TestFlight workflow", "-out", request]):
+        done = subprocess.run([openssl(), *command], capture_output=True, text=True)
+        if done.returncode != 0:
+            raise Failure(f"openssl {command[0]} could not make the distribution certificate's key and request: {done.stderr.strip()[-300:]}")
+    with open(request, encoding="ascii") as file:
+        return file.read()
+
+
+def distribution_signing(args, client: Client | None = None) -> dict:
+    """What the export signs with: a distribution certificate whose key is made here, and an App
+    Store profile of it for the app and each extension. Writes them into `--dir` with the export
+    options that name them. `state.json` there lists what was made from the moment it exists, so
+    `remove-distribution-signing` can take it all back whatever happens next."""
+    client = client or Client.from_environment()
+    identifiers = archived_bundle_ids(args.archive)
+    os.makedirs(args.dir, mode=0o700, exist_ok=True)
+    state = {"certificate": "", "profiles": []}
+
+    def save() -> None:
+        with open(os.path.join(args.dir, "state.json"), "w", encoding="utf-8") as file:
+            json.dump(state, file)
+
+    known: dict = {}
+    for item in client.get_all("/v1/bundleIds", {"filter[identifier]": ",".join(identifiers), "fields[bundleIds]": "identifier,platform", "limit": 200}):
+        attributes = item.get("attributes") or {}
+        if attributes.get("platform") != "MAC_OS":
+            known.setdefault(attributes.get("identifier"), item["id"])
+    missing = [identifier for identifier in identifiers if identifier not in known]
+    if missing:
+        raise Failure("The team has no App ID for " + ", ".join(missing) + " that this API key can see (Certificates, Identifiers & Profiles › Identifiers).")
+
+    try:
+        certificate = client.request("POST", "/v1/certificates", body={"data": {"type": "certificates", "attributes": {
+            "certificateType": "DISTRIBUTION", "csrContent": certificate_request(args.dir)}}})["data"]
+    except ApiError as error:
+        raise Failure(
+            f"App Store Connect did not make a distribution certificate: {error.text}. The API key needs the App Manager "
+            "or Admin role, and a team holds only a few distribution certificates at a time: revoke one nobody uses "
+            "under Certificates, Identifiers & Profiles › Certificates."
+        ) from error
+    state["certificate"] = certificate["id"]
+    save()
+    with open(os.path.join(args.dir, "distribution.cer"), "wb") as file:
+        file.write(base64.b64decode(certificate["attributes"]["certificateContent"]))
+
+    run = "-".join(part for part in (os.environ.get("GITHUB_RUN_ID"), os.environ.get("GITHUB_RUN_ATTEMPT")) if part) or str(int(client.clock()))
+    profiles = {}
+    for identifier in identifiers:
+        name = f"TestFlight workflow {run} {identifier}"
+        try:
+            profile = client.request("POST", "/v1/profiles", body={"data": {
+                "type": "profiles", "attributes": {"name": name, "profileType": "IOS_APP_STORE"},
+                "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": known[identifier]}},
+                                  "certificates": {"data": [{"type": "certificates", "id": certificate["id"]}]}}}})["data"]
+        except ApiError as error:
+            raise Failure(f"App Store Connect did not make an App Store profile for {identifier}: {error.text}.") from error
+        state["profiles"].append(profile["id"])
+        save()
+        uuid = re.sub(r"[^0-9A-Za-z-]", "", profile["attributes"].get("uuid") or profile["id"])
+        with open(os.path.join(args.dir, uuid + ".mobileprovision"), "wb") as file:
+            file.write(base64.b64decode(profile["attributes"]["profileContent"]))
+        profiles[identifier] = name
+
+    options = {
+        "method": "app-store-connect", "destination": "export", "teamID": args.team,
+        "signingStyle": "manual", "signingCertificate": "Apple Distribution", "provisioningProfiles": profiles,
+        "manageAppVersionAndBuildNumber": False, "testFlightInternalTestingOnly": False, "uploadSymbols": True,
+    }
+    with open(args.export_options, "wb") as file:
+        plistlib.dump(options, file)
+    print(f"Made a distribution certificate and {len(profiles)} App Store profile(s): " + ", ".join(identifiers) + ".")
+    return options
+
+
+def remove_distribution_signing(args, client: Client | None = None) -> int:
+    """Deletes the profiles and revokes the certificate `distribution-signing` made: the
+    certificate's key dies with this runner. Returns how many it could not remove."""
+    try:
+        with open(os.path.join(args.dir, "state.json"), encoding="utf-8") as file:
+            state = json.load(file)
+    except (OSError, ValueError):
+        print("This run made no distribution certificate.")
+        return 0
+    client = client or Client.from_environment()
+    paths = [f"/v1/profiles/{profile}" for profile in state.get("profiles") or []]
+    if state.get("certificate"):
+        paths.append(f"/v1/certificates/{state['certificate']}")
+    left = 0
+    for path in paths:
+        try:
+            client.request("DELETE", path)
+        except ApiError as error:
+            if error.status != 404:
+                left += 1
+                annotate("warning", f"Could not remove this run's {path.split('/')[2][:-1]} ({error.text}): remove it under Certificates, Identifiers & Profiles.")
+    print(f"Removed {len(paths) - left} of this run's {len(paths)} profiles and distribution certificate.")
+    return left
+
+
 # ---- Commands --------------------------------------------------------------------------
 
 
@@ -587,6 +715,15 @@ def main(argv: list | None = None) -> int:
             command.add_argument("--timeout-minutes", type=int, default=40)
             command.add_argument("--appear-minutes", type=int, default=20)
             command.add_argument("--poll-seconds", type=int, default=30)
+    signing = commands.add_parser("distribution-signing")
+    signing.add_argument("--archive", required=True)
+    signing.add_argument("--team", required=True)
+    signing.add_argument("--dir", required=True)
+    signing.add_argument("--export-options", required=True)
+    signing.set_defaults(run=distribution_signing)
+    removal = commands.add_parser("remove-distribution-signing")
+    removal.add_argument("--dir", required=True)
+    removal.set_defaults(run=remove_distribution_signing)
     commands.add_parser("revoke-runner-certificates").set_defaults(run=revoke_runner_certificates)
     notes = commands.add_parser("what-to-test")
     notes.add_argument("--commit")

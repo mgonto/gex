@@ -8,6 +8,7 @@ import io
 import json
 import os
 import pathlib
+import plistlib
 import subprocess
 import sys
 import tempfile
@@ -438,6 +439,127 @@ class CertificateTests(WithKey):
         pretend = Pretend()
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(asc.revoke_runner_certificates(None, self.client(pretend), serials=set()), 0)
+        self.assertEqual(pretend.calls, [])
+
+
+class DistributionSigningTests(WithKey):
+    def setUp(self):
+        self.work = tempfile.TemporaryDirectory()
+        self.addCleanup(self.work.cleanup)
+        self.archive = os.path.join(self.work.name, "HEX.xcarchive")
+        app = os.path.join(self.archive, "Products", "Applications", "Example.app")
+        for folder, identifier in ((app, "com.example.app"), (os.path.join(app, "PlugIns", "Keyboard.appex"), "com.example.app.keyboard"),
+                                   (os.path.join(app, "Frameworks", "Shared.framework"), "com.example.shared")):
+            os.makedirs(folder)
+            with open(os.path.join(folder, "Info.plist"), "wb") as file:
+                plistlib.dump({"CFBundleIdentifier": identifier}, file)
+        self.dir = os.path.join(self.work.name, "distribution")
+        self.options = os.path.join(self.work.name, "ExportOptions.plist")
+
+    def arguments(self, **changes):
+        return types.SimpleNamespace(archive=self.archive, team="TEAM123456", dir=self.dir, export_options=self.options)
+
+    def account(self, pretend: Pretend):
+        pretend.routes[("GET", "/v1/bundleIds")] = data([
+            {"id": "mac", "attributes": {"identifier": "com.example.app", "platform": "MAC_OS"}},
+            {"id": "b-app", "attributes": {"identifier": "com.example.app", "platform": "IOS"}},
+            {"id": "b-keyboard", "attributes": {"identifier": "com.example.app.keyboard", "platform": "UNIVERSAL"}},
+            {"id": "b-other", "attributes": {"identifier": "com.example.app.other", "platform": "IOS"}},
+        ])
+        pretend.routes[("POST", "/v1/certificates")] = lambda query, body: (
+            201, {"data": {"id": "cert1", "attributes": {"certificateContent": base64.b64encode(b"DER").decode()}}})
+        pretend.routes[("POST", "/v1/profiles")] = lambda query, body: (201, {"data": {
+            "id": "p-" + body["data"]["relationships"]["bundleId"]["data"]["id"],
+            "attributes": {"uuid": "0000-" + body["data"]["relationships"]["bundleId"]["data"]["id"],
+                           "profileContent": base64.b64encode(body["data"]["attributes"]["name"].encode()).decode()}}})
+
+    def state(self) -> dict:
+        with open(os.path.join(self.dir, "state.json"), encoding="utf-8") as file:
+            return json.load(file)
+
+    def make(self, pretend: Pretend):
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), mock.patch.dict(os.environ, {"GITHUB_RUN_ID": "77", "GITHUB_RUN_ATTEMPT": "2"}):
+                return asc.distribution_signing(self.arguments(), self.client(pretend))
+        except asc.Failure as failure:
+            if "openssl" in str(failure):
+                self.skipTest("openssl cannot make an RSA key and a certificate request here")
+            raise
+
+    def test_a_certificate_and_a_profile_for_the_app_and_each_extension(self):
+        pretend = Pretend()
+        self.account(pretend)
+        options = self.make(pretend)
+        certificate = pretend.sent("POST")[0][3]["data"]["attributes"]
+        self.assertEqual(certificate["certificateType"], "DISTRIBUTION")
+        self.assertIn("BEGIN CERTIFICATE REQUEST", certificate["csrContent"])
+        profiles = [call[3]["data"] for call in pretend.sent("POST")[1:]]
+        self.assertEqual([p["relationships"]["bundleId"]["data"]["id"] for p in profiles], ["b-app", "b-keyboard"])
+        self.assertTrue(all(p["attributes"]["profileType"] == "IOS_APP_STORE" for p in profiles))
+        self.assertTrue(all(p["relationships"]["certificates"]["data"] == [{"type": "certificates", "id": "cert1"}] for p in profiles))
+        self.assertEqual(self.state(), {"certificate": "cert1", "profiles": ["p-b-app", "p-b-keyboard"]})
+        self.assertEqual(os.stat(os.path.join(self.dir, "distribution.key")).st_mode & 0o777, 0o600)
+        with open(os.path.join(self.dir, "distribution.cer"), "rb") as file:
+            self.assertEqual(file.read(), b"DER")
+        with open(os.path.join(self.dir, "0000-b-keyboard.mobileprovision"), "rb") as file:
+            self.assertEqual(file.read(), b"TestFlight workflow 77-2 com.example.app.keyboard")
+        with open(self.options, "rb") as file:
+            self.assertEqual(plistlib.load(file), options)
+        self.assertEqual(options["provisioningProfiles"], {
+            "com.example.app": "TestFlight workflow 77-2 com.example.app",
+            "com.example.app.keyboard": "TestFlight workflow 77-2 com.example.app.keyboard"})
+        self.assertEqual((options["signingStyle"], options["signingCertificate"], options["teamID"], options["method"]),
+                         ("manual", "Apple Distribution", "TEAM123456", "app-store-connect"))
+        self.assertIs(options["testFlightInternalTestingOnly"], False)
+
+    def test_an_app_id_the_team_lacks_stops_it_before_anything_is_made(self):
+        pretend = Pretend()
+        pretend.routes[("GET", "/v1/bundleIds")] = data([{"id": "b-app", "attributes": {"identifier": "com.example.app", "platform": "IOS"}}])
+        with self.assertRaisesRegex(asc.Failure, "no App ID for com.example.app.keyboard"):
+            self.make(pretend)
+        self.assertEqual(pretend.sent("POST"), [])
+
+    def test_a_refused_certificate_says_what_the_key_needs(self):
+        pretend = Pretend()
+        self.account(pretend)
+        pretend.routes[("POST", "/v1/certificates")] = error(403, "FORBIDDEN_ERROR", "This request is forbidden for security reasons")
+        with self.assertRaisesRegex(asc.Failure, "forbidden.*App Manager or Admin"):
+            self.make(pretend)
+        self.assertEqual(len(pretend.sent("POST")), 1)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(asc.remove_distribution_signing(self.arguments(), self.client(pretend)), 0)
+        self.assertEqual(pretend.sent("DELETE"), [])
+
+    def test_what_was_made_before_a_failure_is_still_removed(self):
+        pretend = Pretend()
+        self.account(pretend)
+        made = pretend.routes[("POST", "/v1/profiles")]
+        pretend.routes[("POST", "/v1/profiles")] = lambda query, body: (
+            made(query, body) if body["data"]["relationships"]["bundleId"]["data"]["id"] == "b-app"
+            else (409, {"errors": [{"code": "ENTITY_ERROR", "detail": "no such capability"}]}))
+        with self.assertRaisesRegex(asc.Failure, "App Store profile for com.example.app.keyboard: .*no such capability"):
+            self.make(pretend)
+        pretend.routes[("DELETE", "/v1/profiles/p-b-app")] = error(404, "NOT_FOUND", "gone")
+        pretend.routes[("DELETE", "/v1/certificates/cert1")] = lambda query, body: (204, None)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(asc.remove_distribution_signing(self.arguments(), self.client(pretend)), 0)
+        self.assertEqual([call[1] for call in pretend.sent("DELETE")], ["/v1/profiles/p-b-app", "/v1/certificates/cert1"])
+
+    def test_a_certificate_that_cannot_be_revoked_is_a_warning(self):
+        pretend = Pretend()
+        os.makedirs(self.dir)
+        with open(os.path.join(self.dir, "state.json"), "w", encoding="utf-8") as file:
+            json.dump({"certificate": "cert1", "profiles": []}, file)
+        pretend.routes[("DELETE", "/v1/certificates/cert1")] = error(403, "FORBIDDEN_ERROR", "not this key")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(asc.remove_distribution_signing(self.arguments(), self.client(pretend)), 1)
+        self.assertIn("::warning title=TestFlight external::Could not remove this run's certificate", out.getvalue())
+
+    def test_a_run_that_made_nothing_asks_nothing(self):
+        pretend = Pretend()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(asc.remove_distribution_signing(self.arguments(), self.client(pretend)), 0)
         self.assertEqual(pretend.calls, [])
 
 
