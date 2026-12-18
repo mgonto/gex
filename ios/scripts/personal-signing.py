@@ -6,6 +6,7 @@ for anyone else. This rewrites them in place for a personal build:
 
     scripts/personal-signing.py <TEAM_ID> <bundle prefix, e.g. com.example.hex>
     scripts/personal-signing.py <TEAM_ID> --app-id <the app's own bundle identifier>
+    scripts/personal-signing.py <TEAM_ID> --app-id <bundle identifier> --name <your app's name>
     xcodegen generate
 
 - the team (`DEVELOPMENT_TEAM`) and every bundle identifier in `project.yml`
@@ -20,12 +21,16 @@ for anyone else. This rewrites them in place for a personal build:
   same iPhone is never opened in its place;
 - Send feedback, left out of the build (an empty key in the gitignored
   `HEXMobile/Feedback.local.xcconfig`, written only when there is none), so a changed build
-  files no reports with Hex's own. Delete that file to have it back.
+  files no reports with Hex's own. Delete that file to have it back;
+- with `--name`, the name iOS shows (`CFBundleDisplayName` in `project.yml`): the app and its
+  widgets are listed as `<name>`, the keyboard as `<name> Keyboard`. Without it they stay
+  "Hex" and "Hex Keyboard". The app's own text says Hex either way.
 
 The result is a separate app with its own settings beside any other Hex. Keep the changes out
 of pull requests: `--undo` puts the tracked files back (`git checkout`).
 """
 
+import json
 import pathlib
 import re
 import subprocess
@@ -65,11 +70,21 @@ def main() -> None:
         subprocess.run(["git", "checkout", "--", *FILES], cwd=IOS, check=True)
         print("Put back: " + ", ".join(FILES))
         return
+    usage = "usage: personal-signing.py <TEAM_ID> <bundle prefix> | <TEAM_ID> --app-id <bundle identifier> [--name <app name>] | --undo"
+    shown = None
+    if "--name" in args:
+        at = args.index("--name")
+        if at + 1 >= len(args):
+            fail(usage)
+        shown = args[at + 1]
+        del args[at : at + 2]
+        if not re.fullmatch(r"\w[\w .&+'-]{0,23}", shown) or shown != shown.strip():
+            fail(f"{shown!r} is not a name for the Home Screen (letters, digits, spaces and . & + ' -; at most 24 characters)")
     exact = len(args) == 3 and args[1] == "--app-id"
     if exact:
         args = [args[0], args[2]]
     if len(args) != 2:
-        fail("usage: personal-signing.py <TEAM_ID> <bundle prefix> | <TEAM_ID> --app-id <bundle identifier> | --undo")
+        fail(usage)
     team, prefix = args
     # The app's own identifier: `<prefix>.mobile`, or the one `--app-id` names as it is.
     app = prefix if exact else f"{prefix}.mobile"
@@ -91,6 +106,11 @@ def main() -> None:
     yml = replace(yml, rf"(bundleIdPrefix: ){re.escape(PREFIX)}\b", rf"\g<1>{prefix}", "project.yml")
     yml = replace(yml, rf"(PRODUCT_BUNDLE_IDENTIFIER: ){bundle}", rf"\g<1>{app}", "project.yml", least=3)
     yml = replace(yml, rf"(- ){SCHEME}\b", rf"\g<1>{scheme}", "project.yml")
+    if shown:
+        # The app, the keyboard and the widgets; the research targets keep their names.
+        yml = replace(
+            yml, r"(?m)^( +CFBundleDisplayName: )Hex( Keyboard)?$",
+            lambda match: match.group(1) + json.dumps(shown + (match.group(2) or ""), ensure_ascii=False), "project.yml", least=3)
     texts["project.yml"] = yml
 
     setup = "HEXMobile/KeyboardSetup.swift"
@@ -106,7 +126,7 @@ def main() -> None:
 
     for name, text in texts.items():
         (IOS / name).write_text(text)
-    print(f"Team {team}, bundle identifiers {app}…, App Group {group}, URL scheme {scheme}.")
+    print(f"Team {team}, bundle identifiers {app}…, App Group {group}, URL scheme {scheme}" + (f", listed as {shown}." if shown else "."))
     feedback = IOS / FEEDBACK
     if not feedback.exists():
         feedback.write_text("// A personal build files no feedback with Hex's own.\nBELLHOP_REPORT_KEY =\n")
