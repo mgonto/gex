@@ -132,6 +132,13 @@ jobs:
           fi
           xcodebuild -showsdks | grep -i 'iphoneos' || true
 
+      # The image's Xcode comes without it, and the keyboard's shader
+      # (ios/HEXShared/DotScopeShader.metal) does not compile without it.
+      - name: Install the Metal toolchain
+        run: |
+          xcrun --sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+          xcrun --sdk macosx metal --version
+
       - name: Check the helper scripts
         run: |
           python3 --version

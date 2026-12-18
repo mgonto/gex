@@ -189,7 +189,8 @@ tab, or `gh workflow run testflight-external.yml -R mgonto/gontex --ref dev`; it
 ### What a run does
 
 1. Checks the secrets and variables, and fails with the list of what is missing.
-2. Selects the newest Xcode 27 on the runner.
+2. Selects the newest Xcode 27 on the runner, and downloads its Metal toolchain when the
+   image lacks it.
 3. Writes the fork's identity into the checkout (`personal-signing.py <team> --app-id
    <bundle id>`), then prepares the project with `ios/ci_scripts/ci_post_clone.sh`.
 4. Asks App Store Connect for the app, checks the group is external, and picks the build number.
@@ -274,6 +275,7 @@ and macOS's `openssl`, so nothing is installed while the key is in reach.
 | App Store Connect key… | no group named / is an internal group | `TESTFLIGHT_EXTERNAL_GROUP` must be an external group's exact name. |
 | Archive | no devices / no profiles for `com.gonto.gex…` | The team has no registered device, or an App ID or the App Group is missing. |
 | Archive | Swift errors in code that builds on a Mac (a `@Sendable` closure, an `@escaping` parameter) | An Xcode older than 27: the runner, or `IOS_XCODE_VERSION`. |
+| Archive | `cannot execute tool 'metal' due to missing Metal Toolchain` | The selected Xcode has no Metal toolchain: the Install the Metal toolchain step did not download it. |
 | Archive | `AssertionError` from `audit-ios-privacy.py` | The privacy gate: research code in the public app, or an identifier it does not expect. |
 | Export | cloud signing permission error | The key's role cannot use the cloud-managed distribution certificate: use Admin. |
 | Upload | `ERROR ITMS-…` | Apple refused the build; the message says why. |
