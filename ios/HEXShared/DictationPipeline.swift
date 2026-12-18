@@ -38,6 +38,25 @@ nonisolated struct DictationPeriodSettings {
     }
 }
 
+/// Labs › No opening ¿ and ¡, in the shared App Group so in-keyboard dictation reads it too.
+/// Off by default. While it is on, dictation in every style writes Spanish's questions and
+/// exclamations with their closing mark only ("Cómo estás?"), as people text
+/// (`DictationPipeline.withoutOpeningMarks`).
+nonisolated struct NoOpeningMarksSettings {
+    static let enabledKey = "experiments.noOpeningMarks"
+
+    private let defaults: UserDefaults?
+
+    init(defaults: UserDefaults? = KeyboardBridge.sharedDefaults) {
+        self.defaults = defaults
+    }
+
+    var isEnabled: Bool {
+        get { defaults?.bool(forKey: Self.enabledKey) ?? false }
+        nonmutating set { defaults?.set(newValue, forKey: Self.enabledKey) }
+    }
+}
+
 /// Labs › Hinglish (Hindi in Latin letters), in the shared App Group so in-keyboard
 /// dictation reads it too. Off by default. While it is on, Hindi dictation is written in Latin
 /// letters (`HinglishRomanizer`) and Hindi is called Hinglish in the language menus.
@@ -129,8 +148,8 @@ nonisolated struct GreeklishSettings {
 /// (`SpokenCleanupRules` for Spanish/German/Norwegian everywhere, and `CleanupTaggerV3` via
 /// `cleanupOverride` in the host app), `refine` (Clean up with Apple Intelligence, only in the app),
 /// translation, the style (`TranscriptFormatter`, with Format lists' `SpokenLists` and Spoken
-/// punctuation's `SpokenPunctuation` inside it), the spellings again, Lowercase, then French spacing
-/// (`FrenchSpacing`, in every style but Verbatim). Every step run in `HEXKeyboard` is deterministic
+/// punctuation's `SpokenPunctuation` inside it), the spellings again, Lowercase, French spacing
+/// (`FrenchSpacing`, in every style but Verbatim), then No opening ¿ and ¡ (in every style). Every step run in `HEXKeyboard` is deterministic
 /// string processing with no cleanup model in memory.
 nonisolated struct DictationPipeline: Sendable {
     var style: DictationStyle
@@ -159,6 +178,8 @@ nonisolated struct DictationPipeline: Sendable {
     var greeklish = false
     /// Settings › Dictation › End with a period; off, no line ends with a full stop.
     var endsWithPeriod = true
+    /// Labs › No opening ¿ and ¡: the last step, in every style, Verbatim included.
+    var noOpeningMarks = false
     /// Translate what I say's translator; nil is Apple's. Tests stand in for it.
     var translationEngine: TranslationEngine?
     /// The iPhone's region locale (`Locale.current`), whose currency decides whether
@@ -183,6 +204,7 @@ nonisolated struct DictationPipeline: Sendable {
         var hinglish = false
         var greeklish = false
         var endsWithPeriod = true
+        var noOpeningMarks = false
 
         /// Custom vocabulary, the learned fixes' meant words, then the keys' learned words, for
         /// speech recognition hints.
@@ -205,7 +227,8 @@ nonisolated struct DictationPipeline: Sendable {
             cleanupTagger: CleanupTaggerSettings = CleanupTaggerSettings(),
             hinglish: HinglishSettings = HinglishSettings(),
             greeklish: GreeklishSettings = GreeklishSettings(),
-            period: DictationPeriodSettings = DictationPeriodSettings()
+            period: DictationPeriodSettings = DictationPeriodSettings(),
+            openingMarks: NoOpeningMarksSettings = NoOpeningMarksSettings()
         ) -> Preferences {
             Preferences(
                 style: style,
@@ -220,7 +243,8 @@ nonisolated struct DictationPipeline: Sendable {
                 cleanupTagger: cleanupTagger.isEnabled,
                 hinglish: hinglish.isEnabled,
                 greeklish: greeklish.isEnabled,
-                endsWithPeriod: period.isEnabled
+                endsWithPeriod: period.isEnabled,
+                noOpeningMarks: openingMarks.isEnabled
             )
         }
     }
@@ -239,6 +263,7 @@ nonisolated struct DictationPipeline: Sendable {
         hinglish: Bool = false,
         greeklish: Bool = false,
         endsWithPeriod: Bool = true,
+        noOpeningMarks: Bool = false,
         translationEngine: TranslationEngine? = nil,
         locale: Locale = .current
     ) {
@@ -255,6 +280,7 @@ nonisolated struct DictationPipeline: Sendable {
         self.hinglish = hinglish
         self.greeklish = greeklish
         self.endsWithPeriod = endsWithPeriod
+        self.noOpeningMarks = noOpeningMarks
         self.translationEngine = translationEngine
         self.locale = locale
     }
@@ -279,6 +305,7 @@ nonisolated struct DictationPipeline: Sendable {
             hinglish: preferences.hinglish,
             greeklish: preferences.greeklish,
             endsWithPeriod: preferences.endsWithPeriod,
+            noOpeningMarks: preferences.noOpeningMarks,
             translationEngine: translationEngine,
             locale: locale
         )
@@ -414,7 +441,7 @@ nonisolated struct DictationPipeline: Sendable {
     /// Lowercase, with Unicode's context-aware mapping, so a word-final Σ becomes ς ("ΟΔΟΣ" ->
     /// "οδος"), where Swift's `lowercased()` always gives σ, then, in French, the spaces before
     /// `? ! ; :` and inside `« »` that the styles take out (`FrenchSpacing`; Verbatim keeps the
-    /// model's).
+    /// model's), then, with Labs › No opening ¿ and ¡ on, without those two marks.
     func format(_ text: String, language: String?) -> String {
         let styled = TranscriptFormatter.format(
             text,
@@ -426,6 +453,13 @@ nonisolated struct DictationPipeline: Sendable {
         )
         let spelled = VocabularySpelling.apply(vocabulary + DictationCorrections.spellings(corrections), to: styled)
         let cased = lowercase ? spelled.lowercased(with: nil) : spelled
-        return style == .verbatim ? cased : FrenchSpacing.apply(cased, language: language)
+        let spaced = style == .verbatim ? cased : FrenchSpacing.apply(cased, language: language)
+        return noOpeningMarks ? Self.withoutOpeningMarks(spaced) : spaced
+    }
+
+    /// `text` without "¿" and "¡", whatever its language: only Spanish writes them, and a
+    /// dictation in another language can hold a Spanish sentence. The closing marks stay.
+    static func withoutOpeningMarks(_ text: String) -> String {
+        text.filter { $0 != "¿" && $0 != "¡" }
     }
 }

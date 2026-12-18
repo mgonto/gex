@@ -506,6 +506,7 @@ enum SettingsSnapshotFixture {
         TypingLogSettings().isEnabled = on
         HinglishSettings().isEnabled = on
         GreeklishSettings().isEnabled = on
+        NoOpeningMarksSettings().isEnabled = on
         TwoLanguageDictationSettings().isEnabled = on
         ShowWhatGoesInSettings().isEnabled = on
         ParakeetLiveWordsSettings().isEnabled = on
