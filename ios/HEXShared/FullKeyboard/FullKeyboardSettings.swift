@@ -120,6 +120,8 @@ struct FullKeyboardSettings {
         static let twoThumbSelection = "experiments.twoThumbSelection"
         static let trackpadHaptics = "experiments.trackpadHaptics"
         static let adaptiveTouchHitTest = "experiments.adaptiveTouchHitTest"
+        static let learnPosturesApart = "experiments.learnPosturesApart"
+        static let swipeTouchLearning = "experiments.swipeTouchLearning"
         static let coreHapticsKeyTicks = "experiments.coreHapticsKeyTicks"
         static let hideWordSuggestions = "experiments.hideWordSuggestions"
         static let hexKeyOnLeft = "settings.keyboardHexKeyLeft"
@@ -348,6 +350,27 @@ struct FullKeyboardSettings {
     var adaptiveTouchHitTest: Bool {
         get { defaults?.object(forKey: Key.adaptiveTouchHitTest) as? Bool ?? true }
         nonmutating set { defaults?.set(newValue, forKey: Key.adaptiveTouchHitTest) }
+    }
+
+    /// Settings › Labs › Learn folded and unfolded separately (off by default; its row shows
+    /// on a foldable iPhone only): what the keyboard learns about your taps, Learn how I
+    /// type's averages and Adaptive touch's profiles, is kept once for the Duo's cover
+    /// screen and once for its inner screen, and each reads and updates only its own
+    /// (`TouchLearningPlace`). Both start from what was learned before. Off, and on every
+    /// iPhone that doesn't fold, there is one shared learning, as before. Stored as
+    /// `experiments.learnPosturesApart`.
+    var learnsPosturesApart: Bool {
+        get { defaults?.bool(forKey: Key.learnPosturesApart) ?? false }
+        nonmutating set { defaults?.set(newValue, forKey: Key.learnPosturesApart) }
+    }
+
+    /// Settings › Labs › Swipe with touch learning (off by default): Swipe typing reads a
+    /// path against the centres the tap decoder reads taps with, where your thumbs land on
+    /// each key (`FullKeyboardEngine.swipeKeys`), instead of the centres as drawn. With
+    /// nothing learned yet a swipe reads as before. Stored as `experiments.swipeTouchLearning`.
+    var swipeReadsTouchLearning: Bool {
+        get { defaults?.bool(forKey: Key.swipeTouchLearning) ?? false }
+        nonmutating set { defaults?.set(newValue, forKey: Key.swipeTouchLearning) }
     }
 
     /// Settings › Labs › Two-thumb selection: while the space bar is the trackpad, a

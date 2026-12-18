@@ -350,6 +350,17 @@ What the simulator proves and what only a physical iPhone can.
   hands, host apps' text reports, Full Access off on a device (whether the switch is
   readable, the extension's own container), and how often people retype or undo are
   unverified.
+- **Touch learning by screen, and in swipes (Labs, both off by default):**
+  `FullKeyboardEngineTests+TouchLearningPlaces` cover which screen is which place and that
+  an iPhone that doesn't fold has none; that a tap teaches only the place it landed in, in
+  the journal and its file; that both places start from what was learned before, at most
+  60 taps a letter, and that neither reads the other's taps; that a journal with no place
+  is written as before; Adaptive touch's file for each place (started from the shared
+  one, which stays byte for byte, and dropped by a reset) and its in-memory averages
+  without Full Access; and that a swipe reads the drawn keys with its switch off and the
+  learned centres with it on, where a path through them reads as its word. Neither
+  switch has been tried on an iPhone, folded, unfolded or half-open, and whether a swipe
+  reads better against learned centres is unmeasured.
 - **Typing gate (`scripts/typing-gate.py`):** two launches give the same outputs input for
   input (English and Spanish, 12,504 inputs, the hash seed left to chance). Before, words
   the taps fit equally well were cut in a dictionary's own order, and five launches of one

@@ -128,9 +128,13 @@ extension FullKeyboardEngine {
         layerState.layer == .letters && field.takesWords && activeAccentMenu == nil
     }
 
-    /// The letter keys a swipe is read against, where they're drawn.
+    /// The letter keys a swipe is read against: where they're drawn, or with Settings › Labs ›
+    /// Swipe with touch learning on, where the tap decoder reads them (`decoderOffsets`:
+    /// Adaptive touch's centres while a profile is in use, else Learn how I type's offsets).
+    /// With nothing learned, or the switch off, they are the drawn centres, as before.
     var swipeKeys: TypingDecoder.Keys {
-        TypingDecoder.Keys(layout: layout) ?? TypingDecoder.Keys(centres: [:], pitch: .zero, bottomRowY: 0)
+        TypingDecoder.Keys(layout: layout, offsets: swipeReadsTouchLearning ? decoderOffsets : [:])
+            ?? TypingDecoder.Keys(centres: [:], pitch: .zero, bottomRowY: 0)
     }
 
     /// Text before a swipe going in now, normalised to end at the word boundary right after
