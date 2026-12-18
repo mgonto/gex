@@ -49,18 +49,58 @@ iPhone keyboard (`ios/`). It follows upstream's `dev` and adds:
   your dictation language and your other keyboard languages, so English and
   Español can be spoken in one dictation, and it gets the same word hints the
   iPhone's model gets. With Clean up what I say on, it leaves out filler
-  words as well. The words shown while the keyboard records come from the
-  service's streaming model. Whenever the service can't be reached, the
-  iPhone transcribes the recording itself. Until the switch is on and a key is
-  saved, no audio leaves the iPhone. See
+  words as well. The service writes a word of another language between
+  quotation marks (`Te mando el "link" del "meeting"`); those come off on the
+  iPhone, and the marks round what someone said, a title, or a word quoted to
+  talk about it (`la palabra "che"`) stay. The words shown while the keyboard
+  records come from the service's streaming model. Whenever the service can't
+  be reached, the iPhone transcribes the recording itself. Until the switch is
+  on and a key is saved, no audio leaves the iPhone. See
   [`ios/docs/dictation.md`](ios/docs/dictation.md#remote-transcription-settings--labs--remote-transcription).
+- **Swipe space to delete a word** (Settings › Labs, off by default). A quick
+  swipe left along the space bar deletes the last word, as SwiftKey's does,
+  while the finger still moves. One swipe is one word, with the spaces and
+  marks after it. A tap is still a space, and a still hold is still the
+  trackpad (or a dictation, with Labs › Hold space to dictate). With two or
+  more keyboard languages it takes the place of the swipe to the next
+  language; the swipe right still switches. See
+  [`ios/docs/keyboard.md`](ios/docs/keyboard.md#spaces-full-keyboard).
+- **No opening ¿ and ¡** (Settings › Labs, off by default). Dictation leaves
+  out Spanish's opening marks and keeps the closing ones, so it reads as
+  people text: "Cómo estás?", "Qué bueno!". It does so in every style,
+  Verbatim included, wherever dictation writes (the app, the keyboard, the
+  Action Button). Typing on the keys is unchanged. See
+  [`ios/docs/dictation.md`](ios/docs/dictation.md#no-opening--and--settings--labs--output).
+- **Swipe with touch learning** (Settings › Labs, off by default). Swipe
+  typing reads a path against where your thumbs land on each key, the centres
+  the keyboard already learned from your taps, instead of the keys as drawn.
+  With nothing learned yet a swipe reads as before. See
+  [`ios/docs/keyboard.md`](ios/docs/keyboard.md#touch-learning-by-screen-and-in-swipes-settings--labs).
+- **Learn folded and unfolded separately** (Settings › Labs, off by default,
+  shown on a foldable iPhone only). What the keyboard learns about your taps
+  is kept once for the cover screen and once for the inner screen, and each
+  screen reads and updates only its own. Nothing learned before is thrown
+  away: both screens start from it, and each moves to where its own taps
+  land. A half-open iPhone counts as whichever screen is lit, and turning the
+  switch off goes back to exactly what was learned before it. An iPhone that
+  doesn't fold is unchanged. See
+  [`ios/docs/keyboard.md`](ios/docs/keyboard.md#touch-learning-by-screen-and-in-swipes-settings--labs).
 
 Swipe in all languages is also on a branch of its own on top of upstream's
 `dev`: `labs-swipe-all-languages`.
 
+The fork has its own TestFlight build for its external tester group. iOS
+lists it as Gontex and its keyboard as Gontex Keyboard, the app's
+instructions for iOS Settings use that name, and Send feedback is left out so
+no reports land with Hex's own. A GitHub workflow run by hand makes a build,
+and the repository holds what Xcode Cloud needs to make one on every push to
+`dev`. See [`docs/testflight-fork.md`](docs/testflight-fork.md).
+
 To run it on your own iPhone, sign it with your own Apple team:
 `ios/scripts/personal-signing.py <TEAM_ID> <bundle prefix>`, then
-`xcodegen generate` in `ios/`. See "A fork on your own iPhone" in
+`xcodegen generate` in `ios/`. Add `--name <your app's name>` to have iOS
+list the app under that name and the keyboard as `<name> Keyboard`. See "A
+fork on your own iPhone" in
 [`ios/docs/build-and-test.md`](ios/docs/build-and-test.md).
 
 ## How it works
