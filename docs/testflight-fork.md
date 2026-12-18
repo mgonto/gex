@@ -111,9 +111,9 @@ Account of team `VTRRB2X9S3` (Account Holder or Admin); you can sign in to GitHu
 4. **Review Workflow**: click **Edit Workflow** and set:
    - **General**: Name `TestFlight External`. Tick **Restrict Editing** (Apple requires it
      for a build that can go to external testers).
-   - **Environment**: Xcode Version **26.6**, which `ios/project.yml` is written for
-     (**Latest Release** if 26.6 is not offered). Tick **Clean** (required for external
-     testers).
+   - **Environment**: Xcode Version **Latest Release** (27.3 in December 2026). The code
+     needs Xcode 27's SDK, whatever `xcodeVersion` in `ios/project.yml` says. Tick **Clean**
+     (required for external testers).
    - **Start Conditions**: keep **Branch Changes** with Source Branch **Custom Branches** ›
      `dev`, and leave Files and Folders as it is. Delete a **Pull Request Changes** condition
      if there is one, or every pull request would reach the testers.
@@ -189,7 +189,7 @@ tab, or `gh workflow run testflight-external.yml -R mgonto/gontex --ref dev`; it
 ### What a run does
 
 1. Checks the secrets and variables, and fails with the list of what is missing.
-2. Selects the newest Xcode 26 on the runner.
+2. Selects the newest Xcode 27 on the runner.
 3. Writes the fork's identity into the checkout (`personal-signing.py <team> --app-id
    <bundle id>`), then prepares the project with `ios/ci_scripts/ci_post_clone.sh`.
 4. Asks App Store Connect for the app, checks the group is external, and picks the build number.
@@ -205,12 +205,13 @@ unless the `IOS_MARKETING_VERSION` variable names another. The build number is
 `run number × 100 + attempt`, raised past the highest build already on App Store Connect
 (Xcode Cloud's included) when that is higher. The app and both extensions get the same number.
 
-**Runner.** `macos-26`, GitHub's own macOS 26 runner on Apple silicon (in December 2026 also
-what `macos-latest` means), not upstream's Blacksmith runners, which a fork cannot use. Its
-image has every Xcode 26.x (26.0.1 to 26.6, default 26.6, which `ios/project.yml` is written
-for); Xcode 27 is only on the separate `xcode-27` image. Standard runners are free for a
-public repository, and GitHub may have none to give: a job no runner picks up is cancelled
-within half an hour ("The job was not acquired by Runner of type hosted").
+**Runner.** `xcode-27`, GitHub's own Xcode 27 image on Apple silicon (macOS 27; Xcode 27.0
+to 27.3 in December 2026), not upstream's Blacksmith runners, which a fork cannot use. The
+code needs Xcode 27's SDK: `macos-26`, which is also what `macos-latest` means, stops at
+Xcode 26.6, and the run of 18 December 2026 failed there at Archive, in
+`HEXShared/StreamingAudioResampler.swift`. Standard runners are free for a public
+repository, and GitHub may have none to give: a job no runner picks up is cancelled within
+half an hour ("The job was not acquired by Runner of type hosted").
 
 ### Set up once
 
@@ -238,7 +239,7 @@ within half an hour ("The job was not acquired by Runner of type hosted").
 
 - **Variables**, all optional: `APPLE_TEAM_ID`, `IOS_BUNDLE_ID` and `TESTFLIGHT_EXTERNAL_GROUP`
   (defaults above), `IOS_MARKETING_VERSION` (default: `ios/project.yml`'s), `IOS_XCODE_VERSION`
-  (an exact Xcode on the runner, like `26.5`; default: the newest 26.x).
+  (an exact Xcode on the runner, like `27.2`; default: the newest 27.x).
 
 Xcode Cloud needs none of this; the key and the secrets stay for this workflow. The key is
 only ever in the repository's secrets, which GitHub encrypts and shows to no one. The
@@ -272,6 +273,7 @@ and macOS's `openssl`, so nothing is installed while the key is in reach.
 | App Store Connect key… | no app with the bundle ID | No app record for `IOS_BUNDLE_ID`, or the key cannot see it. |
 | App Store Connect key… | no group named / is an internal group | `TESTFLIGHT_EXTERNAL_GROUP` must be an external group's exact name. |
 | Archive | no devices / no profiles for `com.gonto.gex…` | The team has no registered device, or an App ID or the App Group is missing. |
+| Archive | Swift errors in code that builds on a Mac (a `@Sendable` closure, an `@escaping` parameter) | An Xcode older than 27: the runner, or `IOS_XCODE_VERSION`. |
 | Archive | `AssertionError` from `audit-ios-privacy.py` | The privacy gate: research code in the public app, or an identifier it does not expect. |
 | Export | cloud signing permission error | The key's role cannot use the cloud-managed distribution certificate: use Admin. |
 | Upload | `ERROR ITMS-…` | Apple refused the build; the message says why. |

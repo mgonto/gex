@@ -42,7 +42,7 @@ env:
   # the App Group group.<id>.
   IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.gonto.gex' }}
   TESTFLIGHT_EXTERNAL_GROUP: ${{ vars.TESTFLIGHT_EXTERNAL_GROUP || 'External' }}
-  # Optional: a marketing version other than ios/project.yml's, and an exact Xcode (26.5).
+  # Optional: a marketing version other than ios/project.yml's, and an exact Xcode (27.2).
   IOS_MARKETING_VERSION: ${{ vars.IOS_MARKETING_VERSION }}
   IOS_XCODE_VERSION: ${{ vars.IOS_XCODE_VERSION }}
 
@@ -51,9 +51,9 @@ jobs:
     name: Archive, upload, distribute
     # Only the fork, and only its dev branch (a dispatch from another branch ships nothing).
     if: github.repository == 'mgonto/gontex' && github.ref == 'refs/heads/dev'
-    # GitHub-hosted (not upstream's Blacksmith runners): macOS 26 on Apple silicon, with
-    # every Xcode 26.x installed.
-    runs-on: macos-26
+    # GitHub-hosted (not upstream's Blacksmith runners): the Xcode 27 image, on Apple silicon.
+    # The code needs Xcode 27's SDK, and macos-26 has no Xcode newer than 26.6.
+    runs-on: xcode-27
     timeout-minutes: 120
     steps:
       - name: Check the setup
@@ -86,7 +86,7 @@ jobs:
             note "The variable IOS_MARKETING_VERSION is not a version (like 9.0.0)."
           fi
           if [ -n "$IOS_XCODE_VERSION" ] && ! [[ "$IOS_XCODE_VERSION" =~ $version ]]; then
-            note "The variable IOS_XCODE_VERSION is not an Xcode version (like 26.5)."
+            note "The variable IOS_XCODE_VERSION is not an Xcode version (like 27.2)."
           fi
           if [ "$GITHUB_RUN_ATTEMPT" -gt 99 ]; then
             note "This run has been attempted more than 99 times; start a new run instead."
@@ -106,16 +106,18 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select Xcode 26
+      - name: Select Xcode 27
         run: |
           if [ -n "$IOS_XCODE_VERSION" ]; then
             app="/Applications/Xcode_$IOS_XCODE_VERSION.app"
           else
-            # The newest released Xcode 26 on the image; ios/project.yml is written for 26.6.
-            app=$(printf '%s\n' /Applications/Xcode_26*.app | grep -Eiv 'beta|candidate|_rc' | sort -V | tail -n 1 || true)
+            # The newest released Xcode 27 on the image. HEXShared's audio resampler is written
+            # for the iOS 27 SDK, where AVAudioConverter's input block is neither escaping nor
+            # Sendable: Xcode 26 does not compile it.
+            app=$(printf '%s\n' /Applications/Xcode_27*.app | grep -Eiv 'beta|candidate|_rc' | sort -V | tail -n 1 || true)
           fi
           if [ -z "$app" ] || [ ! -d "$app" ]; then
-            echo "::error title=No Xcode 26::Hex for iPhone needs Xcode 26 or later, and this runner has no ${app:-Xcode 26}."
+            echo "::error title=No Xcode 27::Hex for iPhone needs Xcode 27 or later, and this runner has no ${app:-Xcode 27}."
             printf '%s\n' /Applications/Xcode*.app
             exit 1
           fi
@@ -124,8 +126,8 @@ jobs:
           sw_vers
           xcodebuild -version
           major=$(xcodebuild -version | awk 'NR == 1 { split($2, parts, "."); print parts[1] }')
-          if [ "$major" -lt 26 ]; then
-            echo "::error title=Xcode is too old::Hex for iPhone needs Xcode 26 or later; $app is Xcode $major."
+          if [ "$major" -lt 27 ]; then
+            echo "::error title=Xcode is too old::Hex for iPhone needs Xcode 27 or later; $app is Xcode $major."
             exit 1
           fi
           xcodebuild -showsdks | grep -i 'iphoneos' || true
