@@ -90,7 +90,9 @@ The keyboard appeared (`trigger`: `appear`), the field changed while it showed
   four preferred), `keyboardLanguage` (the keyboard's `primaryLanguage`),
   `inputMode` (the field's input mode language), `fullAccess`.
 - `settings`: `autocorrect` (Hex's), `spatialAutocorrect`, `swipeTyping`, `emoji`,
-  `emojiSuggestions`, `key_popups`, `haptics`, `learnHowIType`, `cleanupTagger`,
+  `emojiSuggestions`, `key_popups`, `haptics`, `learnHowIType`, `touchLearningPlace`
+  (`folded` or `unfolded` on a foldable iPhone with Labs › Learn folded and unfolded
+  separately on, else `null`), `swipeTouchLearning`, `cleanupTagger`,
   `hexKeyPlacement`, `dictationLanguage` (BCP 47, or `automatic`), `keyboardLayout`
   (`en`/`nb`/`es`/`de`, empty for the dictation bar), `style` (dictation style),
   `adaptiveTouch` (effective enabled flag), `adaptiveTouchActive` (whether personal

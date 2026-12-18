@@ -139,6 +139,13 @@ final class FullKeyboardEngine {
     /// The personal centres' offsets by letter, in points, while `adaptiveHitTest` is on and
     /// a profile is in use; else none.
     var hitOffsets: [Character: CGVector] = [:]
+    /// The offsets the tap decoder's centres are moved by now (`syncDecoderKeys`): Adaptive
+    /// touch's while a profile is in use, else Learn how I type's.
+    var decoderOffsets: [Character: CGVector] = [:]
+    /// Settings › Labs › Swipe with touch learning: a swipe is read against those centres too.
+    var swipeReadsTouchLearning = false
+    /// Settings › Labs › Learn folded and unfolded separately (`learningPlace`).
+    var learnsPosturesApart = false
 
     private func syncAdaptiveField() {
         adaptiveLearning = adaptiveTouch.flatMap { AdaptiveTouch.allows(field: field, target: target) ? $0 : nil }
@@ -654,7 +661,7 @@ final class FullKeyboardEngine {
         // A claimed key is not where the finger went down: its tap would teach the journal an
         // offset toward a neighbour instead of this key's own grip.
         if recordsTap, key.character != nil, !touch.claimed {
-            learning?.recordTap(on: key, at: point)
+            learning?.recordTap(on: key, at: point, in: learningPlace)
         }
         if key.character != nil || key.kind == .delete || key.kind == .space || key.kind == .returnKey {
             noteTypedDuringHeldLayerSwitch()

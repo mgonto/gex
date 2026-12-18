@@ -1,6 +1,46 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Swipe with touch learning" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滑行键入使用触控学习"
+          }
+        }
+      }
+    },
+    "Reads a swipe against where your thumbs land on each key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "根据你拇指在每个按键上的落点识别滑行轨迹"
+          }
+        }
+      }
+    },
+    "Learn folded and unfolded separately" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "折叠和展开时分别学习"
+          }
+        }
+      }
+    },
+    "Keeps touch learning apart for the cover screen and the inner screen" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外屏和内屏的触控学习分开保存"
+          }
+        }
+      }
+    },
     "No opening ¿ and ¡" : {
       "localizations" : {
         "zh-Hans" : {

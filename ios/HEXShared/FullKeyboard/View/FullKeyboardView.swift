@@ -148,6 +148,7 @@ final class FullKeyboardView: UIView {
         let journalID: ObjectIdentifier?
         let keysRevision: Int
         let layoutRevision: Int
+        let place: TouchLearningPlace?
     }
     var lastTapOffsetsKey: TapOffsetsKey?
     /// A paste iOS asked about or refused: the strip points to the setting that stops it.
@@ -457,7 +458,10 @@ final class FullKeyboardView: UIView {
         engine.pad = pad
         self.padOrientation = padOrientation
         syncGlobe()
-        if postureChanges { refreshStrip() }
+        if postureChanges {
+            syncAdaptiveTouch()
+            refreshStrip()
+        }
         if heightChanges { onPreferredHeightChange?() }
     }
 

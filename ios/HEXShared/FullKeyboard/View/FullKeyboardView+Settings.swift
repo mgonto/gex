@@ -129,11 +129,10 @@ extension FullKeyboardView {
             if engine.journal !== journal {
                 engine.journal = journal
             }
-            let adaptive = AdaptiveTouch.sharedIfEnabled(persistent: hostController?.hasFullAccess == true)
-            if engine.adaptiveTouch !== adaptive {
-                engine.adaptiveTouch = adaptive
-            }
+            engine.learnsPosturesApart = kbSettings.learnsPosturesApart
+            syncAdaptiveTouch()
             engine.adaptiveHitTest = kbSettings.adaptiveTouchHitTest
+            engine.swipeReadsTouchLearning = kbSettings.swipeReadsTouchLearning
             syncSmartContext(kbSettings)
             engine.korean.isEnabled = kbSettings.koreanKeyboard
             engine.showsKeyPopups = kbSettings.keyPopups
@@ -226,6 +225,20 @@ extension FullKeyboardView {
         return swipeLanguages.dropFirst().compactMap { settings.typingModel(for: $0) }
     }
 
+    /// Adaptive touch's averages for where the keyboard is now: the shared ones, or with
+    /// Labs › Learn folded and unfolded separately on a Duo the ones of the screen it is on
+    /// (`FullKeyboardEngine.learningPlace`). Run again when the Duo is folded or unfolded:
+    /// the keys go on with the other screen's file, leaving the first screen's as it was.
+    /// Learn how I type's tap offsets follow by themselves (`TapOffsetsKey.place`).
+    func syncAdaptiveTouch() {
+        let adaptive = AdaptiveTouch.sharedIfEnabled(
+            persistent: hostController?.hasFullAccess == true, place: engine.learningPlace
+        )
+        if engine.adaptiveTouch !== adaptive {
+            engine.adaptiveTouch = adaptive
+        }
+    }
+
     func syncSpatialAutocorrect() {
         engine.performBatchUpdates { syncSpatialAutocorrectModels() }
     }
@@ -253,11 +266,12 @@ extension FullKeyboardView {
             hasModel: model != nil,
             journalID: engine.journal.map(ObjectIdentifier.init),
             keysRevision: engine.journal?.keysRevision ?? 0,
-            layoutRevision: engine.layoutRevision
+            layoutRevision: engine.layoutRevision,
+            place: engine.learningPlace
         )
         guard key != lastTapOffsetsKey else { return }
         lastTapOffsetsKey = key
-        let keys = model == nil ? [:] : (engine.journal?.currentKeys ?? [:])
+        let keys = model == nil ? [:] : (engine.journal?.currentKeys(in: engine.learningPlace) ?? [:])
         engine.tapOffsets = TypingDecoder.offsets(from: keys, layout: engine.layout)
     }
 }

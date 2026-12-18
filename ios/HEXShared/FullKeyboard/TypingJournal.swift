@@ -109,13 +109,19 @@ nonisolated struct TypingJournalSnapshot: Codable, Equatable, Sendable {
     static let dictationOutcomeLimit = 500
 
     var keys: [String: TypingJournalKeyStats] = [:]
+    /// Labs › Learn folded and unfolded separately: each learning place's own tap averages
+    /// (`TouchLearningPlace.rawValue`, then the letter). `keys` holds what was learned
+    /// without it, and stays as it was while the switch is on.
+    var placeKeys: [String: [String: TypingJournalKeyStats]] = [:]
     var corrections: [TypingJournalCorrection] = []
     /// Word-level (heard → meant) pairs from dictations, with counts.
     var dictationFixes: [TypingJournalDictationFix] = []
     /// What happened to each dictation (kept, edited, …), without its text.
     var dictationOutcomes: [TypingJournalDictationOutcome] = []
 
-    var tapCount: Int { keys.values.reduce(0) { $0 + $1.count } }
+    var tapCount: Int {
+        placeKeys.values.reduce(keys.values.reduce(0) { $0 + $1.count }) { $0 + $1.values.reduce(0) { $0 + $1.count } }
+    }
 
     var isEmpty: Bool {
         tapCount == 0 && corrections.isEmpty && dictationFixes.isEmpty && dictationOutcomes.isEmpty
@@ -124,16 +130,27 @@ nonisolated struct TypingJournalSnapshot: Codable, Equatable, Sendable {
 
 extension TypingJournalSnapshot {
     private enum CodingKeys: String, CodingKey {
-        case keys, corrections, dictationFixes, dictationOutcomes
+        case keys, placeKeys, corrections, dictationFixes, dictationOutcomes
     }
 
     /// Journals written before dictation learning have only keys and corrections.
     nonisolated init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         keys = try container.decodeIfPresent([String: TypingJournalKeyStats].self, forKey: .keys) ?? [:]
+        placeKeys = try container.decodeIfPresent([String: [String: TypingJournalKeyStats]].self, forKey: .placeKeys) ?? [:]
         corrections = try container.decodeIfPresent([TypingJournalCorrection].self, forKey: .corrections) ?? []
         dictationFixes = try container.decodeIfPresent([TypingJournalDictationFix].self, forKey: .dictationFixes) ?? []
         dictationOutcomes = try container.decodeIfPresent([TypingJournalDictationOutcome].self, forKey: .dictationOutcomes) ?? []
+    }
+
+    /// A journal that never learned a place apart is written as it always was, without `placeKeys`.
+    nonisolated func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(keys, forKey: .keys)
+        if !placeKeys.isEmpty { try container.encode(placeKeys, forKey: .placeKeys) }
+        try container.encode(corrections, forKey: .corrections)
+        try container.encode(dictationFixes, forKey: .dictationFixes)
+        try container.encode(dictationOutcomes, forKey: .dictationOutcomes)
     }
 }
 
@@ -174,7 +191,7 @@ final class TypingJournal {
     private let lifecycle = TypingJournalLifecycleObservers()
     private var snapshot: TypingJournalSnapshot
     /// Taps not yet written, added to whatever is on disk when saving.
-    private var pendingKeys: [String: TypingJournalKeyStats] = [:]
+    private var pendingKeys = TypingJournalTaps()
     private var unsavedTaps = 0
     private var needsSave = false
     private var pendingSaveWork: DispatchWorkItem?
@@ -368,23 +385,20 @@ final class TypingJournal {
     var current: TypingJournalSnapshot {
         syncExternalChanges()
         var merged = snapshot
-        Self.add(pendingKeys, to: &merged)
+        merged.taps.add(pendingKeys)
         return merged
     }
 
     /// Per-key tap stats without cloning the ~3,500 correction/dictation arrays on `snapshot`.
-    var currentKeys: [String: TypingJournalKeyStats] {
+    var currentKeys: [String: TypingJournalKeyStats] { currentKeys(in: nil) }
+
+    /// The tap stats the keys read in `place` (`TypingJournalTaps.keys(in:)`): with no
+    /// place the shared ones, in a place its own on top of what was learned before.
+    func currentKeys(in place: TouchLearningPlace?) -> [String: TypingJournalKeyStats] {
         syncExternalChanges()
-        guard !pendingKeys.isEmpty else { return snapshot.keys }
-        var merged = snapshot.keys
-        for (key, stats) in pendingKeys {
-            var entry = merged[key] ?? TypingJournalKeyStats()
-            entry.count += stats.count
-            entry.dx += stats.dx
-            entry.dy += stats.dy
-            merged[key] = entry
-        }
-        return merged
+        var taps = snapshot.taps
+        taps.add(pendingKeys)
+        return taps.keys(in: place)
     }
 
     /// Picks up external writes on keyboard appearance without per-keystroke `stat()` churn.
@@ -432,15 +446,18 @@ final class TypingJournal {
         )
     }
 
-    func recordTap(on key: KeyboardKey, at point: CGPoint) {
+    /// `place`: where the tap is learned (`FullKeyboardEngine.learningPlace`); nil is the
+    /// shared averages, as on every iPhone that doesn't fold.
+    func recordTap(on key: KeyboardKey, at point: CGPoint, in place: TouchLearningPlace? = nil) {
         guard let character = key.character?.lowercased(), character.count == 1,
               key.frame.width > 0, key.frame.height > 0 else { return }
         syncExternalChanges()
-        var stats = pendingKeys[character] ?? TypingJournalKeyStats()
-        stats.count += 1
-        stats.dx += Double((point.x - key.frame.midX) / key.frame.width)
-        stats.dy += Double((point.y - key.frame.midY) / key.frame.height)
-        pendingKeys[character] = stats
+        let tap = TypingJournalKeyStats(
+            count: 1,
+            dx: Double((point.x - key.frame.midX) / key.frame.width),
+            dy: Double((point.y - key.frame.midY) / key.frame.height)
+        )
+        pendingKeys.add(tap, to: character, in: place)
         keysRevision &+= 1
         unsavedTaps += 1
         if unsavedTaps >= 40 { scheduleSave() }
@@ -527,8 +544,8 @@ final class TypingJournal {
             scheduleSave()
             return
         }
-        Self.add(pendingKeys, to: &snapshot)
-        pendingKeys = [:]
+        snapshot.taps.add(pendingKeys)
+        pendingKeys = TypingJournalTaps()
         unsavedTaps = 0
         needsSave = false
         guard let url else { return }
@@ -573,8 +590,8 @@ final class TypingJournal {
         if !needsSave, inFlightWrites == 0 {
             refreshFromDisk(force: true)
         }
-        Self.add(pendingKeys, to: &snapshot)
-        pendingKeys = [:]
+        snapshot.taps.add(pendingKeys)
+        pendingKeys = TypingJournalTaps()
         unsavedTaps = 0
         needsSave = false
         guard let url else { return }
@@ -647,7 +664,7 @@ final class TypingJournal {
         pendingSaveWork = nil
         needsSave = false
         snapshot = TypingJournalSnapshot()
-        pendingKeys = [:]
+        pendingKeys = TypingJournalTaps()
         unsavedTaps = 0
         erasedWord = nil
         loadedAt = erasedAt
@@ -655,16 +672,6 @@ final class TypingJournal {
         fileDate = nil
         revision += 1
         keysRevision &+= 1
-    }
-
-    private static func add(_ pending: [String: TypingJournalKeyStats], to snapshot: inout TypingJournalSnapshot) {
-        for (key, stats) in pending {
-            var merged = snapshot.keys[key] ?? TypingJournalKeyStats()
-            merged.count += stats.count
-            merged.dx += stats.dx
-            merged.dy += stats.dy
-            snapshot.keys[key] = merged
-        }
     }
 
     nonisolated private static func modificationDate(_ url: URL) -> Date? {

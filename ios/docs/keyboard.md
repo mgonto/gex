@@ -120,7 +120,9 @@ unset switch reads on; turning it off is saved and stays off), and
 shown whether or not the full keyboard is on. It learns only from typing and
 dictating with Hex, on this iPhone, never from what you write elsewhere. A
 private journal in the App Group (`typing-journal.json`) that never stores
-what you write: per-key tap offsets, and word-level pairs with counts and at
+what you write: per-key tap offsets (on a foldable iPhone, kept for each screen with
+Labs › Learn folded and unfolded separately on: under Touch learning by screen), and
+word-level pairs with counts and at
 most one word of context on each side. Only plain text fields that allow
 autocorrect count (`TypingJournal.allows`). Nothing leaves the iPhone.
 
@@ -525,7 +527,8 @@ could not tell a switch turned off from one never touched
 keyboard learns where you land on each physical
 letter key, on this device, and Spatial autocorrect's decoder and the strip read your
 taps with those personal centres (`AdaptiveTouch.swift`). Keycaps, hit rectangles
-(unless Shift key targets, below, is on), the next-letter claims and Swipe typing are
+(unless Shift key targets, below, is on), the next-letter claims and Swipe typing (unless
+Labs › Swipe with touch learning, below, is on) are
 unchanged, and space checks personal readings against the centres read without it
 (`AutocorrectEngine.decoderBaselineKeys`, `TypingDecoder.replaces`) — except a same-length,
 single neighbour-key substitution that the personal centres already clear by the full margin
@@ -615,6 +618,53 @@ their place at once). Once one is in use those offsets stop moving the decoder's
   word, such a touch teaches Adaptive touch nothing (as one the odds claimed), and it
   keeps its key through the usual few points of drift from where it came down. Off, every
   touch types the key drawn under it, as before.
+
+## Touch learning by screen, and in swipes (Settings › Labs)
+
+Two switches, both off until turned on, over the two things the keyboard learns about
+taps: Learn how I type's per-letter tap averages and Adaptive touch's personal centres.
+
+- **Learn folded and unfolded separately (`experiments.learnPosturesApart`; its row shows
+  only on a foldable iPhone, `FullKeyboardView.isFoldable`):** thumbs land differently on
+  the cover screen and on the inner screen, so with it on each is its own learning place
+  (`TouchLearningPlace`: `folded` for the cover screen, `unfolded` for the inner screen,
+  tall or wide, joined or split), and the keyboard reads and updates only the place it is
+  in. An iPhone that doesn't fold has no place and learns as before, switch or not
+  (`KeyboardPosture.learningPlace`, `FullKeyboardEngine.learningPlace`).
+  - **Which place:** the keyboard cannot read the hinge. Its posture is the screen its
+    window is on (`KeyboardPosture.current`: under 600 pt on its short side is the cover
+    screen), so there is nothing in between: a half-open iPhone is whichever screen iOS
+    shows the keyboard on, `unfolded` while the inner screen is lit, at any angle. The
+    place follows the posture as it changes (`FullKeyboardView.syncPosture`). In the
+    simulator a hinge at 90° keeps the inner screen lit and the keys unfolded; half-open
+    is unverified on an iPhone.
+  - **Learn how I type:** the journal keeps each place's taps apart (`placeKeys` in
+    `typing-journal.json`, written only once a place has taps, so the file of an iPhone
+    that doesn't fold is unchanged). Nothing learned before is thrown away: both places
+    start from the averages learned before the switch, counted as at most 60 taps a
+    letter (`TouchLearningPlace.inheritedTaps`), and each moves to where its own taps
+    land (`TypingJournalTaps.keys(in:)`). Those earlier averages take no taps while the
+    switch is on, so turning it off reads exactly what it read before.
+  - **Adaptive touch:** one file for each place beside the one it always had
+    (`adaptive-touch-v2-folded.bin`, `adaptive-touch-v2-unfolded.bin`). A place's file
+    that doesn't exist yet starts as a copy of the shared one, which is left as it is. A
+    profile was always kept per key plane, and the posture is part of a plane, so each
+    place goes on with exactly the profiles learned on its own screen; what the switch
+    changes is that the two screens stop sharing the four profiles a file holds and its
+    session count. Without Full Access each place's averages stay in memory until the
+    keyboard closes. Reset touch learning and Delete what Hex learned drop all three
+    files. The status Settings shows under Adaptive touch is that of the place the
+    keyboard last saved.
+  - Typing insights' missed keys still read the averages from before the switch.
+- **Swipe with touch learning (`experiments.swipeTouchLearning`):** off, Swipe typing reads
+  a path against the keys as drawn, whatever was learned. On, it reads it against the
+  centres the tap decoder reads taps with (`FullKeyboardEngine.swipeKeys`,
+  `decoderOffsets`): Adaptive touch's once a profile is in use, else the keys moved by
+  Learn how I type's tap offsets, and with nothing learned the drawn keys. English's own
+  per-key swipe centroids (`en.hxkg`: where everyone's paths pass a key) still apply on top,
+  and `SwipeDecoder.isStandardQwerty` lets the top row's two ends sit up to 0.9 of a row
+  apart (0.25 before) so learned centres never turn them off; another layout's Q and P
+  are a row or more apart. Whether it reads real swipes better is unmeasured.
 
 ## Smart context autocorrect (Settings › Labs › Smart context autocorrect)
 

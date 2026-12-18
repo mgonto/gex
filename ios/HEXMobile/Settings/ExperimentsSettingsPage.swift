@@ -580,6 +580,25 @@ struct ExperimentsSettingsPage: View {
             SettingsDivider()
 
             SettingsToggleRow(
+                title: String(localized: "Swipe with touch learning"),
+                detail: String(localized: "Reads a swipe against where your thumbs land on each key"),
+                isOn: keyboardBinding(\.swipeReadsTouchLearning)
+            )
+
+            // Only relevant on foldable hardware (iPhone Duo): hide on slab iPhones.
+            if FullKeyboardView.isFoldable {
+                SettingsDivider()
+
+                SettingsToggleRow(
+                    title: String(localized: "Learn folded and unfolded separately"),
+                    detail: String(localized: "Keeps touch learning apart for the cover screen and the inner screen"),
+                    isOn: keyboardBinding(\.learnsPosturesApart)
+                )
+            }
+
+            SettingsDivider()
+
+            SettingsToggleRow(
                 title: String(localized: "Two-thumb selection"),
                 detail: String(localized: "On the space bar trackpad, a second thumb selects text"),
                 isOn: keyboardBinding(\.twoThumbSelection)

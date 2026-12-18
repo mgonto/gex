@@ -68,7 +68,8 @@ struct AdaptiveTouchSettings {
     func requestReset(now: TimeInterval = Date().timeIntervalSince1970) {
         resetAt = max(now, resetAt + 0.001)
         summary = nil
-        if let url = AdaptiveTouch.defaultURL {
+        let places: [TouchLearningPlace?] = [nil] + TouchLearningPlace.allCases
+        for url in places.compactMap(AdaptiveTouch.defaultURL(for:)) {
             try? FileManager.default.removeItem(at: url)
         }
         if let legacy = AdaptiveTouch.legacyV1URL {
@@ -281,23 +282,47 @@ final class AdaptiveTouch {
     static let saveEveryTaps = 75
 
     private static var shared: AdaptiveTouch?
+    /// Without Full Access, the averages of the learning places this keyboard isn't in now:
+    /// they live in memory only, and each place keeps its own until the keyboard closes.
+    private static var parked: [TouchLearningPlace?: AdaptiveTouch] = [:]
 
     /// `persistent`: the keyboard has Full Access, so the switch is read where it is kept and
     /// the averages can be saved; without it Adaptive touch runs (in memory) only once
     /// turned on by hand (`AdaptiveTouchSettings.isEnabled(fullAccess:)`).
-    static func sharedIfEnabled(settings: AdaptiveTouchSettings = AdaptiveTouchSettings(), persistent: Bool) -> AdaptiveTouch? {
+    /// `place`: Labs › Learn folded and unfolded separately, on a Duo (`TouchLearningPlace`).
+    /// Each place has its own file and reads and saves only that one; nil is the file
+    /// Adaptive touch always had. Going from one to another saves the first and loads the
+    /// second, as when Full Access changes.
+    static func sharedIfEnabled(
+        settings: AdaptiveTouchSettings = AdaptiveTouchSettings(), persistent: Bool, place: TouchLearningPlace? = nil
+    ) -> AdaptiveTouch? {
         guard settings.isEnabled(fullAccess: persistent) else {
             shared?.save()
             shared = nil
+            parked = [:]
             return nil
         }
-        let storage: Storage = persistent ? (defaultURL.map(Storage.file) ?? .memory) : .memory
-        if let shared, shared.storage == storage {
+        let storage: Storage = persistent ? (defaultURL(for: place).map(Storage.file) ?? .memory) : .memory
+        if let shared, shared.storage == storage, shared.place == place {
             shared.applyResetIfNeeded()
             return shared
         }
         shared?.save()
-        let touch = AdaptiveTouch(storage: storage, settings: settings)
+        if storage == .memory, let shared, shared.storage == .memory {
+            parked[shared.place] = shared
+        } else {
+            parked = [:]
+        }
+        let touch: AdaptiveTouch
+        if storage == .memory, let kept = parked.removeValue(forKey: place) {
+            kept.applyResetIfNeeded()
+            touch = kept
+        } else {
+            // The place being left may still be writing: a file read before it lands would
+            // lose the last taps saved there when the keyboard comes back to that place.
+            if case .file = storage, case .file? = shared?.storage { waitForWrites() }
+            touch = AdaptiveTouch(storage: storage, settings: settings, place: place, inheriting: place == nil ? nil : defaultURL)
+        }
         shared = touch
         return touch
     }
@@ -320,6 +345,8 @@ final class AdaptiveTouch {
     }
 
     let storage: Storage
+    /// The learning place whose averages these are; nil for the shared ones.
+    let place: TouchLearningPlace?
     private let settings: AdaptiveTouchSettings
     private(set) var model: AdaptiveTouchModel
     var mode: Mode = .learn
@@ -338,25 +365,40 @@ final class AdaptiveTouch {
     private var offsetsCache: (geometry: UInt64, version: Int, offsets: [Character: CGVector])?
     private static let writer = DispatchQueue(label: "anomaly.hex.adaptive-touch.writer", qos: .utility)
 
-    init(storage: Storage, settings: AdaptiveTouchSettings = AdaptiveTouchSettings()) {
+    /// `inheriting`: a learning place's file that doesn't exist yet starts as a copy of
+    /// this one (the shared file), so nothing learned before Labs › Learn folded and
+    /// unfolded separately is thrown away. A profile is kept per key plane, and the posture
+    /// is part of a plane (`AdaptiveTouchGeometry.key`), so each place goes on with exactly
+    /// the profiles learned on its own screen; the other screen's are never read there, and
+    /// give up their slots as the place needs them. The shared file is left as it is.
+    init(
+        storage: Storage, settings: AdaptiveTouchSettings = AdaptiveTouchSettings(),
+        place: TouchLearningPlace? = nil, inheriting: URL? = nil
+    ) {
         self.storage = storage
+        self.place = place
         self.settings = settings
         var model = AdaptiveTouchModel()
+        var inherited = false
         let resetAt = settings.resetAt
         if case .file(let url) = storage {
             if let legacy = Self.legacyV1URL, legacy != url {
                 try? FileManager.default.removeItem(at: legacy)
             }
-            if let data = try? Data(contentsOf: url, options: [.mappedIfSafe]),
+            let exists = FileManager.default.fileExists(atPath: url.path)
+            if let data = try? Data(contentsOf: exists ? url : inheriting ?? url, options: [.mappedIfSafe]),
                let loaded = AdaptiveTouchModel(data: data),
                loaded.generation >= resetAt {
                 model = loaded
-            } else {
+                inherited = !exists
+            } else if exists {
                 try? FileManager.default.removeItem(at: url)
             }
         }
         model.generation = max(model.generation, resetAt)
         self.model = model
+        // What was inherited is written to the place's own file at the next save.
+        if inherited { unsaved = 1 }
     }
 
     // MARK: - Decoder

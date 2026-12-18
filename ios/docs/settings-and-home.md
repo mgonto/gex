@@ -101,7 +101,10 @@ each page's title lined up with its cards' leading edge. An iPhone (compact widt
   on the iPhone: where the model stands and Download, Cancel, Try again or Remove; greyed,
   with "Needs an iPhone with 6 GB of memory", where it can't run), Adaptive touch (on until
   turned off; below it while it is on, its status, Shift key targets — on until turned off —
-  and Reset touch learning), Two-thumb selection, Trackpad haptics (on until turned off),
+  and Reset touch learning), Swipe with touch learning (a swipe reads the centres the
+  keyboard learned from taps), Learn folded and unfolded separately (only on a foldable
+  iPhone; touch learning kept apart for the cover screen and the inner screen),
+  Two-thumb selection, Trackpad haptics (on until turned off),
   Steadier key haptics (on until turned off), Delete swiped words letter by letter, Hide word
   suggestions, Emoji shortcodes and Learn each language separately. Six Labs switches are on
   until turned off for new/unset users while preserving any explicit stored off choice:

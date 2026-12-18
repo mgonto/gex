@@ -512,6 +512,8 @@ final class KeyboardViewController: UIInputViewController {
                 TypingLogField("key_popups", .bool(kbSettings.keyPopups)),
                 TypingLogField("haptics", .bool(kbSettings.haptics)),
                 TypingLogField("learnHowIType", .bool(TypingJournalSettings().isEnabled)),
+                TypingLogField("touchLearningPlace", .text(fullKeyboard?.engine.learningPlace?.rawValue)),
+                TypingLogField("swipeTouchLearning", .bool(kbSettings.swipeReadsTouchLearning)),
                 TypingLogField("cleanupTagger", .bool(CleanupTaggerSettings().isEnabled)),
                 TypingLogField("hexKeyPlacement", .string(HexKeyPlacement.current.rawValue)),
                 TypingLogField("keyboardLayout", .string(fullKeyboard?.engine.language.rawValue ?? "")),
