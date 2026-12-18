@@ -12,9 +12,10 @@ get it there:
 Upstream's **Release Hex Mobile** (`release-ios.yml`: Anomaly's Xcode Cloud, Hex Internal) is
 guarded to `anomalyco/hex` and does nothing here.
 
-Neither has finished a build yet (14 December 2026). GitHub had no macOS runner for the
-workflow's first run in three attempts, which is why Xcode Cloud is the regular way, and its
-workflow is still to be created: [Create the workflow](#create-the-workflow).
+The GitHub workflow made the first build: 9.0.0 (501) went to `External` on 18 December
+2026. GitHub often has no macOS runner to give (13 of the workflow's first 17 attempts got
+none), which is why Xcode Cloud is meant to be the regular way. Its workflow is still to be
+created: [Create the workflow](#create-the-workflow).
 
 ## The fork's identity
 
