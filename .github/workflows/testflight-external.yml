@@ -8,7 +8,8 @@ name: TestFlight external
 # the fork, and this workflow does not run upstream.
 #
 # - Identity: ios/scripts/personal-signing.py rewrites the team, the bundle identifiers, the
-#   App Group and the keyboard's URL scheme in the runner's checkout. None of it is committed.
+#   App Group and the keyboard's URL scheme in the runner's checkout, and the name iOS lists
+#   the app under, with the app's own directions to it in Settings. None of it is committed.
 # - Signing: Xcode's automatic signing with the App Store Connect API key
 #   (-allowProvisioningUpdates). No certificate or provisioning profile is stored anywhere.
 # - The privacy gate (scripts/audit-ios-privacy.sh) runs as in every Release build, told the
